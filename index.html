@@ -19872,7 +19872,9 @@ var EXEC_REC = [
   /* Atterrissage = réalisé jusqu'à la fin du mois choisi + prévision des mois restants (les mois saisis dans Budgets annuels) ; mêmes filtres que Réalisation */
   var ATRV = { ex: '2026', kind: 'liq', upto: 0, axe: 'bpos', base: 'max', nat: 'charges', q: '' };
   /* situation de l'atterrissage par rapport à la fourchette du budget */
-  function atrState(z) { var v = z.re + z.fin; if (z.mx != null && v > z.mx) return badge('Au-dessus du max', 'b-ko'); if (z.mn != null && v < z.mn) return badge('Sous le min', 'b-warn'); if (z.mn == null && z.mx == null) return z.an ? exeState(z.an, v) : badge('Sans fourchette', 'b-neutral'); return badge('Dans la fourchette', 'b-ok'); }
+  /* position d'un montant v dans la fourchette d'un élément : [classe du badge, constat], null s'il n'a ni min ni max */
+  function bmoRange(z, v) { if (z.mn == null && z.mx == null) return null; if (z.mn != null && z.mx != null && z.mn > z.mx) return ['b-ko', 'Min supérieur au max']; if (z.mx != null && v > z.mx) return ['b-ko', 'Au-dessus du max']; if (z.mn != null && v < z.mn) return ['b-warn', 'Sous le min']; return ['b-ok', 'Dans la fourchette']; }
+  function atrState(z) { var v = z.re + z.fin, r = bmoRange(z, v); if (r) return badge(r[1], r[0]); return z.an ? exeState(z.an, v) : badge('Sans fourchette', 'b-neutral'); }
   function atrRender() {
     guUse(activeCode()); var b = document.getElementById('atr-body'); b.innerHTML = ''; b.appendChild(exeBar(ATRV, atrRender, 'atr-q'));
     var A = exeAxe(ATRV), K = A.K, upto = A.upto, nat = ATRV.nat, fm = 'fin ' + PERS_MOIS[upto - 1], P = A.G.produits || { T: { an: 0, re: 0, fin: 0 } }, C = A.G.charges || { T: { an: 0, re: 0, fin: 0 } }, fx = A.qn ? ' (lignes contenant « ' + escH(ATRV.q.trim()) + ' »)' : '', em = exeEmpty(A);
@@ -20647,8 +20649,18 @@ var EXEC_REC = [
     add(!noType.length, noType.length ? pl(noType.length, 'ligne') + ' du budget ' + (noType.length > 1 ? 'n’ont' : 'n’a') + ' aucun type de charges.' : 'Toutes les lignes du budget ont un type de charges, un compte et un code analytique.', 'typc', 'Types de charges');
     add(allocOk, allocOk ? 'Chaque charge commune est répartie à 100 % entre les directions.' : 'Une charge commune n’est pas répartie en totalité.', 'cles', 'Clés de répartition');
     add(M.bal[lo] >= mn, M.bal[lo] >= mn ? 'La trésorerie reste au-dessus du minimum de ' + md(mn) + ' toute l’année.' : 'La trésorerie passe sous le minimum de ' + md(mn) + ' en ' + PERS_MOIS[lo] + (M.bal[lo] < -dc ? ' et dépasse le découvert autorisé.' : '.'));
-    if (has) { var orph = E.filter(function (z) { return typOf(z) === 'AUT'; }); add(!orph.length, orph.length ? pl(orph.length, 'écriture') + ' importée' + (orph.length > 1 ? 's' : '') + ' sans type de charges.' : 'Toutes les écritures importées sont rattachées à un type de charges.', 'exe', 'Prévu et réalisé'); }
+    if (has) { var orph = E.filter(function (z) { return typOf(z) === 'AUT'; }); add(!orph.length, orph.length ? pl(orph.length, 'écriture') + ' importée' + (orph.length > 1 ? 's' : '') + ' sans type de charges.' : 'Toutes les écritures importées sont rattachées à un type de charges.', 'exe', 'Réalisation'); }
+    /* fourchettes min-max : chaque poste, rubrique et service doit atterrir entre son budget min et son budget max (réalisé à date + mois restants saisis) */
+    var fr = [];
+    Object.keys(BMO_K).forEach(function (k) {
+      var K = BMO_K[k], A = exeAxe({ ex: ex, kind: 'liq', upto: 0, axe: k, base: 'max', nat: 'tous', q: '' }), vide = !!exeEmpty(A), n = 0, ok = 0, ko = 0, sf = 0;
+      A.NG.forEach(function (g) { A.G[g].it.forEach(function (z) { if (z.nr) return; var v = vide ? z.an : z.re + z.fin, r = bmoRange(z, v); n++; if (!r) sf++; else if (r[0] === 'b-ok') ok++; else ko++; fr.push({ lv: !r ? 1 : (r[0] === 'b-ok' ? 2 : 0), row: [K.col, exeName(z), z.mn == null ? '—' : fmt(z.mn), z.mx == null ? '—' : fmt(z.mx), vide ? '—' : fmt(Math.round(z.re)), fmt(Math.round(v)), r ? badge(r[1], r[0]) : badge('Sans fourchette', 'b-warn')] }); }); });
+      add(!ko && !sf, 'P' + K.titre.slice(1) + ' : ' + ok + ' sur ' + n + ' dans leur fourchette' + (ko ? ', ' + ko + ' en dehors' : '') + (sf ? ', ' + sf + ' sans budget min ni max' : '') + '.', k, 'Budget ' + K.titre);
+    });
     var x3 = cvEl('section', 'co-blk'); x3.appendChild(cvEl('div', 'kb-h', 'Contrôles de cohérence')); x3.appendChild(dpMini(['Contrôle', 'Constat', ''], ck, [], '')); b.appendChild(x3);
+    fr.sort(function (p, q) { return p.lv - q.lv; });
+    var x4 = cvEl('section', 'co-blk'); x4.appendChild(cvEl('div', 'kb-h', 'Fourchettes min-max par élément')); var h4 = cvEl('div', 'hint', (has ? 'Atterrissage : réalisé à fin ' + PERS_MOIS[upto - 1] + ' plus les mois restants saisis dans Budgets annuels' : 'Sans réalisé pour ' + ex + ', c’est le budget saisi dans Budgets annuels qui est contrôlé') + ' (base : budget max). Les éléments hors fourchette passent en premier.'); h4.style.marginBottom = '8px'; x4.appendChild(h4);
+    x4.appendChild(dpMini(['Axe', 'Élément', 'Budget min (MGA)', 'Budget max (MGA)', 'Réalisé à date (MGA)', 'Atterrissage (MGA)', 'Constat'], fr.map(function (f) { return f.row; }), [2, 3, 4, 5], 'Aucun élément dans le Cadre de l’entreprise.')); b.appendChild(x4);
   }
   function chnL(t, s) { var d = cvEl('div'); d.appendChild(cvEl('b', null, t)); if (s) d.appendChild(cvEl('div', 'hby', s)); return d; }
   /* ----- Entreprise : budget d'exploitation de l'exercice, réparti par type de dépense et par direction ----- */
@@ -21102,7 +21114,7 @@ var EXEC_REC = [
     NG.forEach(function (g) {
       var T = { an: 0, pd: 0, re: 0, fin: 0 }, it = [], gl = g + ' ' + (g === 'produits' ? EXE_KIND_P[kind] : EXE_KIND[kind][0]);
       (g === 'produits' ? Lp : Lc).filter(function (o) { return hit([o.r.lib, o.r.code, K.cle, gl].join(' ')); }).forEach(function (o) { it.push({ lib: o.r.lib, sub: K.cle + ' ' + o.r.code + (NG.length > 1 ? ' · ' + (g === 'produits' ? 'Produits' : 'Charges') : ''), mn: o.r.bmin, mx: o.r.bmax, an: o.tot, pd: pdOf(o, upto), fin: kind === 'eng' ? 0 : o.tot - pdOf(o, upto), re: Math.round(R[o.r.cpt]), el: el[o.r.cpt] }); });
-      if (g === 'charges' && nr.length && hit('Non rattaché ' + gl)) it.push({ lib: 'Non rattaché', sub: 'Écritures sans ' + K.nom + ' correspondant' + (K.nom === 'rubrique' ? 'e' : ''), mn: null, mx: null, an: 0, pd: 0, fin: 0, re: nr.reduce(function (a, x) { return a + x.mt; }, 0), el: nr });
+      if (g === 'charges' && nr.length && hit('Non rattaché ' + gl)) it.push({ nr: true, lib: 'Non rattaché', sub: 'Écritures sans ' + K.nom + ' correspondant' + (K.nom === 'rubrique' ? 'e' : ''), mn: null, mx: null, an: 0, pd: 0, fin: 0, re: nr.reduce(function (a, x) { return a + x.mt; }, 0), el: nr });
       it.forEach(function (z) { T.an += z.an; T.pd += z.pd; T.re += z.re; T.fin += z.fin; }); G[g] = { it: it, T: T };
     });
     return { ex: ex, kind: kind, K: K, upto: upto, NG: NG, G: G, E: E, vp: vp, sv: sv, L: S.nat === 'produits' ? Lp : Lc, pdOf: pdOf, qn: qn, bs: S.base === 'min' ? 'budget min' : 'budget max', lbl: NG.length > 1 ? 'Réalisé' : (S.nat === 'produits' ? EXE_KIND_P[kind] : EXE_KIND[kind][0]) };
