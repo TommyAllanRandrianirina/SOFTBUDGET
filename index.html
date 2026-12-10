@@ -5689,7 +5689,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
       </section>
 
       <section class="view" id="v-roll">
-        <div class="head"><div><h1>Prévisions glissantes</h1><p>Le réalisé jusqu’à l’arrêté, puis une prévision sur les 12 mois suivants, direction par direction, comparée au budget. Elle se recale à chaque arrêté.</p></div></div>
+        <div class="head"><div><h1>Prévisions glissantes</h1><p>Le réalisé jusqu’à l’arrêté, puis une prévision sur les 12 mois suivants, par poste budgétaire, par rubrique ou par service, comparée au budget. Elle se recale à chaque arrêté.</p></div></div>
         <div id="roll-body"></div>
       </section>
 
@@ -19796,35 +19796,46 @@ var EXEC_REC = [
   document.getElementById('scen-new').addEventListener('click', function () { scenOpen(scenOf(SCENV.ex), null); });
   /* ----- Entreprise : prévisions glissantes sur 12 mois ----- */
   var ROLLW = [.07, .07, .08, .08, .085, .085, .085, .085, .09, .09, .09, .09], ROLLC = { 'Direction Générale': .97, 'Direction Financière': 1.04, 'Direction Commerciale': 1.08, 'IT & Digital': .93, 'Ressources Humaines': .99 };
-  var ROLLV = { arr: 10, meth: 'rythme', g: 3 };
+  var ROLLV = { arr: 10, meth: 'rythme', g: 3, axe: 'bpos', base: 'max', nat: 'charges', q: '' };
   var ROLLM = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   function rollAbs(a) { return { y: 2026 + Math.floor((a - 1) / 12), m: ((a - 1) % 12) + 1 }; }
   function rollBud(d, a) { var p = rollAbs(a); return (cadrOf(String(p.y)).env[d] || 0) * ROLLW[p.m - 1]; }
   function rollReal(d, a, i) { var p = rollAbs(a); return Math.round(rollBud(d, a) * (ROLLC[d] || 1) * (1 + 0.06 * Math.sin(p.m * 1.7 + i))); }
   function rollRender() {
-    guUse(activeCode()); var arr = ROLLV.arr, dirs = cadrDirs(), b = document.getElementById('roll-body'); b.innerHTML = '';
+    guUse(activeCode()); var arr = ROLLV.arr, b = document.getElementById('roll-body'); b.innerHTML = '';
     var bar = cvEl('div'); bar.style.cssText = 'display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px'; bar.appendChild(cvEl('b', null, 'Arrêté au')); bar.appendChild(guSel([6, 7, 8, 9, 10, 11].map(function (m) { return [String(m), 'fin ' + ROLLM[m - 1] + ' 2026']; }), String(arr), function (v) { ROLLV.arr = parseInt(v, 10); rollRender(); }, 'Arrêté'));
-    bar.appendChild(cvEl('b', null, 'Méthode')); bar.appendChild(guSel([['rythme', 'Rythme des 3 derniers mois'], ['conso', 'Budget × taux de consommation observé'], ['budget', 'Budget prévu']], ROLLV.meth, function (v) { ROLLV.meth = v; rollRender(); }, 'Méthode'));
-    bar.appendChild(cvEl('b', null, 'Croissance annuelle')); var gi = cvEl('input', 'field'); gi.type = 'text'; gi.setAttribute('inputmode', 'decimal'); gi.value = cadrDec(ROLLV.g); gi.style.width = '80px'; gi.addEventListener('change', function () { var v = cadrNum(gi.value); ROLLV.g = Math.max(-50, Math.min(100, v)); rollRender(); }); bar.appendChild(gi); bar.appendChild(cvEl('span', 'hint', '% (méthode du rythme)')); b.appendChild(bar);
-    var per = {}, tot = { real: 0, bud26: 0, fc26: 0, f12: 0, b12: 0 }, mReal = [], mFc = [], mBud = [], N = 12 + arr;
-    for (var a = 1; a <= N; a++) { mReal[a] = 0; mFc[a] = 0; mBud[a] = 0; }
-    dirs.forEach(function (d, i) {
-      var real = 0, bud = 0, b26 = 0, last3 = 0, ytdB = 0; for (var m = 1; m <= arr; m++) { var r = rollReal(d.nom, m, i); real += r; ytdB += rollBud(d.nom, m); mReal[m] += r; if (m > arr - 3) last3 += r; }
-      for (var m2 = 1; m2 <= 12; m2++) b26 += rollBud(d.nom, m2); var cf = ytdB ? real / ytdB : 1, f12 = 0, b12 = 0, fc26 = real;
-      for (var k = 1; k <= 12; k++) { var ab = arr + k, bm = rollBud(d.nom, ab), v = ROLLV.meth === 'rythme' ? last3 / 3 * (1 + ROLLV.g / 100 * k / 12) : (ROLLV.meth === 'conso' ? bm * cf : bm); v = Math.round(v); f12 += v; b12 += bm; mFc[ab] += v; if (ab <= 12) fc26 += v; }
-      for (var q = 1; q <= N; q++) mBud[q] += rollBud(d.nom, q);
-      per[d.nom] = { real: real, b26: b26, fc26: fc26, f12: f12, b12: b12 }; tot.real += real; tot.bud26 += b26; tot.fc26 += fc26; tot.f12 += f12; tot.b12 += b12;
+    /* mêmes filtres que Réalisation et Atterrissage : axe, budget max ou min, type, recherche libre */
+    bar.appendChild(guSel(Object.keys(BMO_K).map(function (k) { return [k, 'Prévision par : ' + BMO_K[k].col]; }), ROLLV.axe, function (v) { ROLLV.axe = v; rollRender(); }, 'Prévision par'));
+    bar.appendChild(guSel(EXE_BASE, ROLLV.base, function (v) { ROLLV.base = v; rollRender(); }, 'Budget max ou budget min'));
+    bar.appendChild(guSel(EXE_NAT.filter(function (n) { return n[0] !== 'tous'; }), ROLLV.nat, function (v) { ROLLV.nat = v; rollRender(); }, 'Type'));
+    bar.appendChild(exeQ(ROLLV, rollRender, 'roll-q')); b.appendChild(bar);
+    var bar2 = cvEl('div'); bar2.style.cssText = 'display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px';
+    bar2.appendChild(cvEl('b', null, 'Méthode')); bar2.appendChild(guSel([['rythme', 'Rythme des 3 derniers mois'], ['conso', 'Budget × taux de consommation observé'], ['budget', 'Budget prévu']], ROLLV.meth, function (v) { ROLLV.meth = v; rollRender(); }, 'Méthode'));
+    bar2.appendChild(cvEl('b', null, 'Croissance annuelle')); var gi = cvEl('input', 'field'); gi.type = 'text'; gi.setAttribute('inputmode', 'decimal'); gi.value = cadrDec(ROLLV.g); gi.style.width = '80px'; gi.addEventListener('change', function () { var v = cadrNum(gi.value); ROLLV.g = Math.max(-50, Math.min(100, v)); rollRender(); }); bar2.appendChild(gi); bar2.appendChild(cvEl('span', 'hint', '% (méthode du rythme)')); b.appendChild(bar2);
+    var A = exeAxe({ ex: '2026', kind: 'liq', upto: arr, axe: ROLLV.axe, base: ROLLV.base, nat: ROLLV.nat, q: ROLLV.q }), K = A.K, it = A.G[ROLLV.nat].it, B27 = {}, N = 12 + arr, em = exeEmpty(A);
+    bmoOf(K, '2027', ROLLV.base).forEach(function (o) { B27[o.r.cpt] = o.m; });
+    if (em) b.appendChild(enBref(em));
+    var tot = { real: 0, b26: 0, fc26: 0, f12: 0, b12: 0 }, mReal = [], mFc = [], mBud = [], a;
+    for (a = 1; a <= N; a++) { mReal[a] = 0; mFc[a] = 0; mBud[a] = 0; }
+    /* une prévision par élément : réalisé jusqu'à l'arrêté, puis 12 mois selon la méthode ; budget des mois saisis dans Budgets annuels (2026, puis 2027) */
+    var per = it.map(function (z) {
+      var bud = function (x) { return x <= 12 ? (z.m ? z.m[x - 1] : 0) : ((B27[z.cpt] || [])[x - 13] || 0); }, real = z.re, last3 = 0, cf = z.pd ? z.re / z.pd : 1, f12 = 0, b12 = 0, fc26 = real, m, k;
+      for (m = 1; m <= arr; m++) { mReal[m] += z.rm[m - 1]; if (m > arr - 3) last3 += z.rm[m - 1]; }
+      for (k = 1; k <= 12; k++) { var ab = arr + k, bm = bud(ab), v = ROLLV.meth === 'rythme' ? last3 / 3 * (1 + ROLLV.g / 100 * k / 12) : (ROLLV.meth === 'conso' ? bm * cf : bm); v = Math.round(v); f12 += v; b12 += bm; mFc[ab] += v; if (ab <= 12) fc26 += v; }
+      for (m = 1; m <= N; m++) mBud[m] += bud(m);
+      var x = { z: z, real: real, b26: z.an, fc26: fc26, f12: f12, b12: b12 }; tot.real += real; tot.b26 += z.an; tot.fc26 += fc26; tot.f12 += f12; tot.b12 += b12; return x;
     });
-    var e26 = tot.fc26 - tot.bud26, e12 = tot.f12 - tot.b12;
-    b.appendChild(dpTiles([['Réalisé à fin ' + ROLLM[arr - 1], fmt(tot.real) + ' MGA', 'brand', tot.bud26 ? cadrDec(tot.real / tot.bud26 * 100) + ' % du budget 2026' : ''], ['Prévision fin 2026', fmt(tot.fc26) + ' MGA', e26 > 0 ? 'warn' : 'ok', (e26 >= 0 ? '+' : '') + fmt(e26) + ' par rapport au budget 2026'], ['Prévision sur 12 mois', fmt(tot.f12) + ' MGA', 'info', 'de ' + ROLLM[arr % 12] + ' ' + rollAbs(arr + 1).y + ' à ' + ROLLM[(arr + 11) % 12] + ' ' + rollAbs(arr + 12).y], ['Écart à 12 mois', (e12 >= 0 ? '+' : '') + fmt(e12) + ' MGA', e12 > 0 ? 'warn' : 'ok', 'par rapport au budget de la même période']], { cols: 4 }));
+    var e26 = tot.fc26 - tot.b26, e12 = tot.f12 - tot.b12, pr = ROLLV.nat === 'produits', hi = function (e) { return pr ? e < 0 : e > 0; };
+    b.appendChild(dpTiles([['Réalisé à fin ' + ROLLM[arr - 1], fmt(Math.round(tot.real)) + ' MGA', 'brand', tot.b26 ? cadrDec(tot.real / tot.b26 * 100) + ' % du budget 2026' : ''], ['Prévision fin 2026', fmt(Math.round(tot.fc26)) + ' MGA', hi(e26) ? 'warn' : 'ok', (e26 >= 0 ? '+' : '') + fmt(Math.round(e26)) + ' par rapport au budget 2026'], ['Prévision sur 12 mois', fmt(Math.round(tot.f12)) + ' MGA', 'info', 'de ' + ROLLM[arr % 12] + ' ' + rollAbs(arr + 1).y + ' à ' + ROLLM[(arr + 11) % 12] + ' ' + rollAbs(arr + 12).y], ['Écart à 12 mois', (e12 >= 0 ? '+' : '') + fmt(Math.round(e12)) + ' MGA', hi(e12) ? 'warn' : 'ok', 'par rapport au budget de la même période']], { cols: 4 }));
     var lab = []; for (var z = 1; z <= N; z++) { var p = rollAbs(z); lab.push(ROLLM[p.m - 1] + ' ' + String(p.y).slice(2)); }
-    var s1 = [], s2 = [], s3 = []; for (var u = 1; u <= N; u++) { s1.push(u <= arr ? mReal[u] : null); s2.push(u === arr ? mReal[u] : (u > arr ? mFc[u] : null)); s3.push(mBud[u]); }
+    var s1 = [], s2 = [], s3 = []; for (var u = 1; u <= N; u++) { s1.push(u <= arr ? Math.round(mReal[u]) : null); s2.push(u === arr ? Math.round(mReal[u]) : (u > arr ? mFc[u] : null)); s3.push(Math.round(mBud[u])); }
     var cardx = cvEl('div', 'card'); cardx.style.padding = '14px 16px'; cardx.appendChild(anaChart([{ name: 'Budget', color: DPC.grey, dash: true, data: s3 }, { name: 'Réalisé', color: DPC.ok, data: s1 }, { name: 'Prévision glissante', color: DPC.warn, dash: true, data: s2 }], arr - 1, null, lab));
-    function blk(t, node, hint) { var x = cvEl('section', 'co-blk'); x.appendChild(cvEl('div', 'kb-h', t)); if (hint) { var hh = cvEl('div', 'hint', hint); hh.style.marginBottom = '8px'; x.appendChild(hh); } x.appendChild(node); b.appendChild(x); }
-    blk('Dépenses mensuelles : réalisé, prévision et budget', cardx, 'Les montants sont les dépenses mensuelles de toutes les directions (MGA). La zone grisée est la prévision.');
-    var rows = dirs.map(function (d) { var x = per[d.nom], e1 = x.fc26 - x.b26, e2 = x.f12 - x.b12; return [d.nom, fmt(x.real), fmt(x.b26), fmt(x.fc26), x.b26 ? badge((e1 >= 0 ? '+' : '') + cadrDec(e1 / x.b26 * 100) + ' %', e1 > x.b26 * .03 ? 'b-ko' : (e1 > 0 ? 'b-warn' : 'b-ok')) : '—', fmt(x.f12), fmt(x.b12), x.b12 ? badge((e2 >= 0 ? '+' : '') + cadrDec(e2 / x.b12 * 100) + ' %', e2 > x.b12 * .03 ? 'b-ko' : (e2 > 0 ? 'b-warn' : 'b-ok')) : '—']; });
-    rows.push(['Total', fmt(tot.real), fmt(tot.bud26), fmt(tot.fc26), tot.bud26 ? badge((e26 >= 0 ? '+' : '') + cadrDec(e26 / tot.bud26 * 100) + ' %', e26 > 0 ? 'b-warn' : 'b-ok') : '—', fmt(tot.f12), fmt(tot.b12), tot.b12 ? badge((e12 >= 0 ? '+' : '') + cadrDec(e12 / tot.b12 * 100) + ' %', e12 > 0 ? 'b-warn' : 'b-ok') : '—']);
-    blk('Par direction', dpMini(['Direction', 'Réalisé à l’arrêté', 'Budget 2026', 'Prévision fin 2026', 'Écart', 'Prévision 12 mois', 'Budget 12 mois', 'Écart'], rows, [1, 2, 3, 5, 6], 'Aucune direction.'), 'Écart : prévision moins budget. Vert : dans le budget ; orange : léger dépassement ; rouge : dépassement de plus de 3 %.');
+    exeBlk(b, (pr ? 'Produits mensuels' : 'Charges mensuelles') + ' : réalisé, prévision et budget', cardx, 'Total des éléments affichés' + (A.qn ? ' (contenant « ' + ROLLV.q.trim() + ' »)' : '') + ', en MGA. La zone grisée est la prévision.');
+    /* écart : au-dessus du budget pour les charges, en dessous pour les produits */
+    var ec = function (e, bg, t) { return bg ? badge((e >= 0 ? '+' : '') + cadrDec(e / bg * 100) + ' %', hi(e) ? (Math.abs(e) > bg * .03 && !t ? 'b-ko' : 'b-warn') : 'b-ok') : '—'; };
+    var rows = per.map(function (x) { return [exeName(x.z), fmt(Math.round(x.real)), fmt(x.b26), fmt(Math.round(x.fc26)), ec(x.fc26 - x.b26, x.b26), fmt(x.f12), fmt(Math.round(x.b12)), ec(x.f12 - x.b12, x.b12)]; });
+    if (per.length) rows.push([bn('Total'), fmt(Math.round(tot.real)), fmt(tot.b26), fmt(Math.round(tot.fc26)), ec(e26, tot.b26, 1), fmt(tot.f12), fmt(Math.round(tot.b12)), ec(e12, tot.b12, 1)]);
+    exeBlk(b, 'Par ' + K.nom, dpMini([K.col, 'Réalisé à l’arrêté', 'Budget 2026', 'Prévision fin 2026', 'Écart', 'Prévision 12 mois', 'Budget 12 mois', 'Écart'], rows, [1, 2, 3, 5, 6], A.qn ? 'Aucun élément ne contient « ' + ROLLV.q.trim() + ' ».' : K.vide + ' dans le Cadre de l’entreprise.'), 'Écart : prévision moins budget (' + A.bs + '). Vert : dans le budget ; orange : léger écart ; rouge : écart de plus de 3 %' + (pr ? ' sous le budget.' : ' au-dessus du budget.') + ' ' + exeHint(A));
   }
   /* ----- Entreprise : tableau de bord par service, par poste budgétaire ou par rubrique (mêmes données que Réalisation et Atterrissage) ----- */
   var DDIR = { ex: '2026', axe: 'bsrv', base: 'max', d: '' };
@@ -21088,8 +21099,8 @@ var EXEC_REC = [
     /* une partie par type : les lignes retenues par la recherche et leur total (fin : prévision des mois restants, d'après les mois saisis) */
     NG.forEach(function (g) {
       var T = { an: 0, pd: 0, re: 0, fin: 0 }, it = [], gl = g + ' ' + (g === 'produits' ? EXE_KIND_P[kind] : EXE_KIND[kind][0]);
-      (g === 'produits' ? Lp : Lc).filter(function (o) { return hit([o.r.lib, o.r.code, K.cle, gl].join(' ')); }).forEach(function (o) { it.push({ lib: o.r.lib, sub: K.cle + ' ' + o.r.code + (NG.length > 1 ? ' · ' + (g === 'produits' ? 'Produits' : 'Charges') : ''), mn: o.r.bmin, mx: o.r.bmax, an: o.tot, pd: pdOf(o, upto), fin: kind === 'eng' ? 0 : o.tot - pdOf(o, upto), re: Math.round(R[o.r.cpt]), m: o.m, rm: RM[o.r.cpt], el: el[o.r.cpt] }); });
-      if (g === 'charges' && nr.length && hit('Non rattaché ' + gl)) it.push({ nr: true, lib: 'Non rattaché', sub: 'Écritures sans ' + K.nom + ' correspondant' + (K.nom === 'rubrique' ? 'e' : ''), mn: null, mx: null, an: 0, pd: 0, fin: 0, re: nr.reduce(function (a, x) { return a + x.mt; }, 0), el: nr });
+      (g === 'produits' ? Lp : Lc).filter(function (o) { return hit([o.r.lib, o.r.code, K.cle, gl].join(' ')); }).forEach(function (o) { it.push({ cpt: o.r.cpt, lib: o.r.lib, sub: K.cle + ' ' + o.r.code + (NG.length > 1 ? ' · ' + (g === 'produits' ? 'Produits' : 'Charges') : ''), mn: o.r.bmin, mx: o.r.bmax, an: o.tot, pd: pdOf(o, upto), fin: kind === 'eng' ? 0 : o.tot - pdOf(o, upto), re: Math.round(R[o.r.cpt]), m: o.m, rm: RM[o.r.cpt], el: el[o.r.cpt] }); });
+      if (g === 'charges' && nr.length && hit('Non rattaché ' + gl)) it.push({ nr: true, lib: 'Non rattaché', sub: 'Écritures sans ' + K.nom + ' correspondant' + (K.nom === 'rubrique' ? 'e' : ''), mn: null, mx: null, an: 0, pd: 0, fin: 0, re: nr.reduce(function (a, x) { return a + x.mt; }, 0), m: z12(), rm: nr.reduce(function (a, x) { a[+x.d.slice(5, 7) - 1] += x.mt; return a; }, z12()), el: nr });
       it.forEach(function (z) { T.an += z.an; T.pd += z.pd; T.re += z.re; T.fin += z.fin; }); G[g] = { it: it, T: T };
     });
     return { ex: ex, kind: kind, K: K, upto: upto, NG: NG, G: G, E: E, vp: vp, sv: sv, L: S.nat === 'produits' ? Lp : Lc, pdOf: pdOf, qn: qn, bs: S.base === 'min' ? 'budget min' : 'budget max', lbl: NG.length > 1 ? 'Réalisé' : (S.nat === 'produits' ? EXE_KIND_P[kind] : EXE_KIND[kind][0]) };
