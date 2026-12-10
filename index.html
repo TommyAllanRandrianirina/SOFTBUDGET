@@ -449,6 +449,7 @@
   .sub button:hover { color: #fff; background: rgba(255,255,255,.06); }
   .sub button.on { color: #fff; font-weight: 600; background: rgba(255,255,255,.08); box-shadow: inset 3px 0 0 var(--gold-300); }
   .sub button.sub2 { padding: 0 8px 0 64px; font-size: 13px; }
+  .ent-off { display: none !important; }
   .collapse { min-height: 44px; height: auto; color: rgba(255,255,255,.6); font-size: 12px; border-top: 1px solid rgba(255,255,255,.08); padding: 0 20px; gap: 10px; }
   .collapse:hover { color: #fff; }
   .nav-overlay { display: none; }
@@ -7188,6 +7189,8 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
     if (name === 'conso' && typeof consoRender === 'function') consoRender();
     if (name === 'scen' && typeof scenRender === 'function') scenRender();
     if (name === 'roll' && typeof rollRender === 'function') rollRender();
+    if (name === 'prev' && typeof pveRender === 'function') { if (activeCode() === 'ent') pveRender(); else entSwap('prev'); }
+    if (name === 'dispo' && typeof dpeRender === 'function') { if (activeCode() === 'ent') dpeRender(); else entSwap('dispo'); }
     if ((name === 'atr' || name === 'atrt') && typeof atrRender === 'function') atrRender();
     if (name === 'ddir' && typeof ddirRender === 'function') ddirRender();
     if (name === 'clot' && typeof clotRender === 'function') clotRender();
@@ -19908,6 +19911,64 @@ var EXEC_REC = [
       var cardx = cvEl('div', 'card'); cardx.style.padding = '14px 16px'; cardx.appendChild(anaChart([{ name: 'Budget (cumul)', color: DPC.grey, dash: true, data: pc }, { name: A.lbl + ' (cumul)', color: DPC.ok, data: sR }, { name: 'Atterrissage', color: DPC.warn, dash: true, data: sA }], upto - 1, null, BVMOIS));
       exeBlk(b, 'Trajectoire de l’exercice (cumul, MGA)', cardx, 'Le réalisé est importé de la comptabilité ; après ' + fm + ', l’atterrissage ajoute les mois saisis.');
     }
+  }
+  /* ----- Entreprise : prévisions de fin de période et disponibilités par poste budgétaire, rubrique ou service (mêmes données que Réalisation) ----- */
+  var PVE = { ex: '2026', upto: 0, axe: 'bpos', base: 'max', nat: 'charges', q: '', meth: '2', h: 40 };
+  var DPE = { ex: '2026', upto: 0, axe: 'bpos', base: 'max', nat: 'charges', q: '', f: 'A' };
+  /* en Entreprise, l'écran du projet laisse la place à sa version par axe (vn-ent) ; les onglets restent */
+  function entSwap(vn) {
+    var v = document.getElementById('v-' + vn), on = activeCode() === 'ent', e = document.getElementById(vn + '-ent'); if (!v) return;
+    if (!e) { e = cvEl('div'); e.id = vn + '-ent'; v.appendChild(e); }
+    Array.prototype.forEach.call(v.children, function (c) { if (c !== e && !c.classList.contains('ent-tabs')) c.classList.toggle('ent-off', on); }); e.hidden = !on; return on ? e : null;
+  }
+  /* filtres communs : axe, budget max ou min, type (si nats), période, recherche libre */
+  function exeFil(S, again, qid, nats) {
+    var bar = cvEl('div'); bar.style.cssText = 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px';
+    bar.appendChild(guSel(Object.keys(BMO_K).map(function (k) { return [k, 'Par : ' + BMO_K[k].col]; }), S.axe, function (v) { S.axe = v; again(); }, 'Axe'));
+    bar.appendChild(guSel(EXE_BASE, S.base, function (v) { S.base = v; again(); }, 'Budget max ou budget min'));
+    if (nats) bar.appendChild(guSel(EXE_NAT.filter(function (n) { return n[0] !== 'tous'; }), S.nat, function (v) { S.nat = v; again(); }, 'Type'));
+    bar.appendChild(guSel(PERS_MOIS.map(function (m, i) { return [String(i + 1), 'Arrêté à fin ' + m + ' ' + S.ex]; }), String(exeUpto(S)), function (v) { S.upto = +v; again(); }, 'Arrêté'));
+    bar.appendChild(exeQ(S, again, qid)); return bar;
+  }
+  function entHead(b, t, p) { var h = cvEl('div', 'head'), d = cvEl('div'); d.appendChild(cvEl('h1', null, t)); d.appendChild(cvEl('p', null, p)); h.appendChild(d); b.appendChild(h); }
+  /* même élément dans un autre état (engagements, paiements) : par intitulé et code */
+  function exeTwin(A2, g, z) { return (A2.G[g] ? A2.G[g].it : []).filter(function (y) { return y.lib === z.lib && y.sub === z.sub; })[0] || { re: 0 }; }
+  var PVE_M = [['1', '1 — Rythme d’exécution constant'], ['2', '2 — Réalisé + engagements + part du solde'], ['3', '3 — Réalisé + mois restants saisis dans Budgets annuels']];
+  var PVE_DOC = { '1': 'Fin d’année = réalisé + (réalisé ÷ mois écoulés) × mois restants.', '2': 'Fin d’année = réalisé + engagements en cours + part du solde non engagé (hypothèse en %). Solde non engagé = budget retenu − réalisé − engagements en cours.', '3': 'Fin d’année = réalisé + les mois restants saisis dans Budgets annuels (l’atterrissage).' };
+  function pveRender() {
+    var b = entSwap('prev'); if (!b) return; b.innerHTML = ''; guUse(activeCode());
+    entHead(b, 'Prévisions de fin de période', 'Pour chaque poste budgétaire, rubrique ou service : le réalisé à l’arrêté, puis la prévision de fin d’année selon la méthode choisie, comparée au budget.');
+    b.appendChild(exeFil(PVE, pveRender, 'pve-q', true));
+    var bar = cvEl('div'); bar.style.cssText = 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px'; bar.appendChild(cvEl('b', null, 'Méthode')); bar.appendChild(guSel(PVE_M, PVE.meth, function (v) { PVE.meth = v; pveRender(); }, 'Méthode'));
+    if (PVE.meth === '2') { bar.appendChild(cvEl('b', null, 'Part du solde non engagé consommée')); var hi = cvEl('input', 'field'); hi.type = 'text'; hi.setAttribute('inputmode', 'numeric'); hi.value = String(PVE.h); hi.style.width = '70px'; hi.addEventListener('change', function () { PVE.h = Math.max(0, Math.min(100, cadrNum(hi.value))); pveRender(); }); bar.appendChild(hi); bar.appendChild(cvEl('span', 'hint', '%')); }
+    b.appendChild(bar);
+    var A = exeAxe({ ex: PVE.ex, kind: 'liq', upto: PVE.upto, axe: PVE.axe, base: PVE.base, nat: PVE.nat, q: PVE.q }), K = A.K, up = A.upto, pr = PVE.nat === 'produits', em = exeEmpty(A);
+    var AE = pr ? null : exeAxe({ ex: PVE.ex, kind: 'eng', upto: up, axe: PVE.axe, base: PVE.base, nat: 'charges', q: PVE.q });
+    if (em) b.appendChild(enBref(em));
+    var T = { an: 0, re: 0, ec: 0, ra: 0, fy: 0 }, rows = A.G[PVE.nat].it.map(function (z) {
+      var ec = AE ? Math.max(exeTwin(AE, 'charges', z).re - z.re, 0) : 0, sol = Math.max(z.an - z.re - ec, 0), ra = PVE.meth === '1' ? (up ? z.re / up * (12 - up) : 0) : (PVE.meth === '2' ? ec + sol * PVE.h / 100 : z.fin), fy = Math.round(z.re + ra), e = fy - z.an, r = bmoRange(z, fy);
+      T.an += z.an; T.re += z.re; T.ec += ec; T.ra += ra; T.fy += fy;
+      return [exeName(z), fmt(z.an), fmt(Math.round(z.re)), pr ? '—' : fmt(Math.round(ec)), fmt(Math.round(ra)), bn(fmt(fy)), (e >= 0 ? '+' : '') + fmt(Math.round(e)), r ? badge(r[1], r[0]) : (z.an ? exeState(z.an, fy) : badge('Sans fourchette', 'b-neutral'))];
+    }), eT = T.fy - T.an, bad = pr ? eT < 0 : eT > 0;
+    if (rows.length) rows.push([bn('Total'), fmt(T.an), fmt(Math.round(T.re)), pr ? '—' : fmt(Math.round(T.ec)), fmt(Math.round(T.ra)), bn(fmt(Math.round(T.fy))), (eT >= 0 ? '+' : '') + fmt(Math.round(eT)), '']);
+    b.appendChild(dpTiles([['Budget retenu ' + PVE.ex, fmt(T.an) + ' MGA', 'brand', A.bs], [(pr ? 'Ventes' : 'Dépenses') + ' réalisées à date', fmt(Math.round(T.re)) + ' MGA', 'n', 'donnée réelle, fin ' + PERS_MOIS[up - 1]], ['Prévues fin d’année', fmt(Math.round(T.fy)) + ' MGA', 'info', 'prévision, pas une réalisation'], ['Écart prévu', (eT >= 0 ? '+' : '') + fmt(Math.round(eT)) + ' MGA', bad ? 'warn' : 'ok', 'par rapport au budget retenu']], { cols: 4 }));
+    exeBlk(b, 'Prévision de fin d’année par ' + K.nom, dpMini([K.col, 'Budget retenu', 'Réalisé', 'Engagements en cours', pr ? 'Reste à encaisser (prévu)' : 'Reste à dépenser (prévu)', 'Fin d’année', 'Écart', 'Statut'], rows, [1, 2, 3, 4, 5, 6], A.qn ? 'Aucun élément ne contient « ' + PVE.q.trim() + ' ».' : K.vide + ' dans le Cadre de l’entreprise.'), PVE_DOC[PVE.meth] + ' Le statut compare la fin d’année à la fourchette min-max. ' + exeHint(A));
+  }
+  function dpeRender() {
+    var b = entSwap('dispo'); if (!b) return; b.innerHTML = ''; guUse(activeCode());
+    entHead(b, 'Disponibilités et indicateurs d’exécution', 'Pour chaque poste budgétaire, rubrique ou service : budget min et max, budget retenu, engagements, réalisations, paiements, disponible et taux d’exécution.');
+    var bar = exeFil(DPE, dpeRender, 'dpe-q', false); bar.appendChild(guSel([['A', 'Disponible = budget − engagements en cours − réalisé'], ['B', 'Disponible = budget − réalisé']], DPE.f, function (v) { DPE.f = v; dpeRender(); }, 'Formule du disponible')); b.appendChild(bar);
+    var S = { ex: DPE.ex, kind: 'liq', upto: DPE.upto, axe: DPE.axe, base: DPE.base, nat: 'charges', q: DPE.q }, A = exeAxe(S), K = A.K, up = A.upto, em = exeEmpty(A);
+    S.kind = 'eng'; var AE = exeAxe(S); S.kind = 'pay'; var AP = exeAxe(S);
+    if (em) b.appendChild(enBref(em));
+    var T = { an: 0, en: 0, re: 0, pa: 0, di: 0, ce: 0 }, rows = A.G.charges.it.map(function (z) {
+      var en = exeTwin(AE, 'charges', z).re, pa = exeTwin(AP, 'charges', z).re, ec = Math.max(en - z.re, 0), di = Math.round(z.an - z.re - (DPE.f === 'A' ? ec : 0)), tx = z.an ? z.re / z.an : 0;
+      T.an += z.an; T.en += en; T.re += z.re; T.pa += pa; T.di += di; T.ce += ec + z.re;
+      return [exeName(z), z.mn == null ? '—' : fmt(z.mn), z.mx == null ? '—' : fmt(z.mx), fmt(z.an), fmt(Math.round(en)), fmt(Math.round(z.re)), fmt(Math.round(pa)), di < 0 ? badge(fmt(di), 'b-ko') : fmt(di), z.an ? cadrDec(tx * 100) + ' %' : '—'];
+    }), tT = T.an ? T.re / T.an : 0;
+    if (rows.length) rows.push([bn('Total'), '', '', fmt(T.an), fmt(Math.round(T.en)), fmt(Math.round(T.re)), fmt(Math.round(T.pa)), bn(fmt(T.di)), T.an ? cadrDec(tT * 100) + ' %' : '—']);
+    b.appendChild(dpTiles([['Budget retenu ' + DPE.ex, fmt(T.an) + ' MGA', 'brand', A.bs], ['Engagé en cours + réalisé', fmt(Math.round(T.ce)) + ' MGA', 'n', 'à fin ' + PERS_MOIS[up - 1]], ['Disponible budgétaire', fmt(T.di) + ' MGA', T.di < 0 ? 'warn' : 'ok', DPE.f === 'A' ? 'budget − engagements en cours − réalisé' : 'budget − réalisé'], ['Taux d’exécution', cadrDec(tT * 100) + ' %', 'info', 'réalisé ÷ budget retenu']], { cols: 4 }));
+    exeBlk(b, 'Disponible par ' + K.nom, dpMini([K.col, 'Budget min', 'Budget max', 'Budget retenu', 'Engagements', 'Réalisations', 'Paiements', 'Disponible', 'Taux d’exécution'], rows, [1, 2, 3, 4, 5, 6, 7, 8], A.qn ? 'Aucun élément ne contient « ' + DPE.q.trim() + ' ».' : K.vide + ' dans le Cadre de l’entreprise.'), 'Engagements, réalisations et paiements cumulés à fin ' + PERS_MOIS[up - 1] + ' ' + DPE.ex + '. ' + A.K.aide);
   }
   /* ----- Entreprise : écrans regroupés sous une même entrée du menu (onglets en haut de page) ----- */
   var ENT_TABS = [
