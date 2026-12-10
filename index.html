@@ -502,6 +502,7 @@
   .btn.danger:hover:not(:disabled) { background: #B91C1C; border-color: #B91C1C; }
   .btn.small { min-height: 36px; height: auto; padding: 6px 12px; font-size: 13px; border-radius: 8px; }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .icon-btn:disabled { opacity: .5; cursor: not-allowed; }
   .btn .ico { width: 16px; height: 16px; stroke-width: 2; }
 
   /* ----- Champs (§8.2) ----- */
@@ -5708,7 +5709,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
 
       <section class="view" id="v-rub">
         <div class="head"><div><h1>Rubriques</h1><p>Les rubriques du budget de l’exercice : le compte général, son intitulé, s’il s’agit de produits ou de charges, et la fourchette dans laquelle son budget doit rester.</p></div>
-          <div class="actions"><button class="btn" id="rub-sync">⟳ Synchroniser depuis SoftAccounting</button><button class="btn primary" id="rub-new">+ Nouvelle rubrique</button></div></div>
+          <div class="actions"><button class="btn" id="rub-sync">⟳ Synchroniser depuis SoftAccounting</button><button class="btn" id="rub-new">+ Nouvelle rubrique</button><button class="btn" id="rub-reopen" hidden>Rouvrir les rubriques</button><button class="btn primary" id="rub-valid">Valider les rubriques</button></div></div>
         <div class="callout" id="rub-msg" hidden style="margin-bottom:12px"></div>
         <div id="rub-body"></div>
       </section>
@@ -20689,15 +20690,19 @@ var EXEC_REC = [
   var RUB_SA = [['601000', 'Achats de marchandises', 'charges'], ['606100', 'Fournitures non stockables (eau, électricité)', 'charges'], ['613200', 'Locations immobilières', 'charges'], ['616000', 'Primes d’assurance', 'charges'], ['622600', 'Honoraires', 'charges'], ['625100', 'Voyages et déplacements', 'charges'], ['626000', 'Frais postaux et de télécommunications', 'charges'], ['641000', 'Rémunérations du personnel', 'charges'], ['645000', 'Charges de sécurité sociale', 'charges'], ['701000', 'Ventes de produits finis', 'produits'], ['706000', 'Prestations de services', 'produits'], ['758000', 'Produits divers de gestion courante', 'produits']];
   var RUB = {}, RUB_MM = { '601000': [80000000, 120000000], '613200': [150000000, 180000000], '641000': [2000000000, 2400000000], '701000': [3000000000, 4000000000], '706000': [900000000, 1300000000] };
   var RUB_ICO = { voir: '<svg class="ico" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>', mod: '<svg class="ico" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg>', sup: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>' };
+  var RUB_ST = {};
+  function rubSt(ex) { return RUB_ST[ex] || 'Brouillon'; }
+  function rubBadge(ex) { var v = rubSt(ex) === 'Validé'; return badge(v ? 'Rubriques validées' : 'Brouillon', v ? 'b-ok' : 'b-warn'); }
   function rubOf(ex) { if (!RUB[ex]) RUB[ex] = RUB_SA.filter(function (a) { return ['606100', '626000', '758000'].indexOf(a[0]) < 0; }).map(function (a) { var m = RUB_MM[a[0]]; return { cpt: a[0], lib: a[1], nat: a[2], bmin: m ? m[0] : null, bmax: m ? m[1] : null }; }); return RUB[ex]; }
   function rubNat(r) { return r.nat === 'produits' ? 'Produits' : 'Charges'; }
   /* bouton icône d'une ligne : le libellé est porté par aria-label et title */
   function rubIco(k, lbl, fn, off) { var b = cvEl('button', 'icon-btn'); b.type = 'button'; b.innerHTML = RUB_ICO[k]; b.setAttribute('aria-label', lbl); b.title = lbl; b.disabled = !!off; b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); return b; }
   function rubRender() {
     if (exListFirst('rub')) return;
-    guUse(activeCode()); var ex = CADV.ex, c = cadrOf(ex), lk = c.st === 'Validé', L = rubOf(ex), b = document.getElementById('rub-body'); b.innerHTML = '';
+    guUse(activeCode()); var ex = CADV.ex, lk = rubSt(ex) === 'Validé', L = rubOf(ex), b = document.getElementById('rub-body'); b.innerHTML = '';
     var nb = document.getElementById('rub-new'), sb = document.getElementById('rub-sync'); nb.disabled = sb.disabled = lk; nb.onclick = function () { rubForm(ex, null, false); }; sb.onclick = function () { rubSync(ex); };
-    b.appendChild(cadrStatusBar(ex, c, rubRender));
+    var vb = document.getElementById('rub-valid'), rb = document.getElementById('rub-reopen'); vb.hidden = lk; rb.hidden = !lk; vb.onclick = function () { rubValid(ex); }; rb.onclick = function () { rubReopen(ex); };
+    var bar = cvEl('div'); bar.style.cssText = 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px'; exHead(bar, exName(rubRender), ex); bar.appendChild(rubBadge(ex)); b.appendChild(bar);
     var rows = L.map(function (r) {
       var a = cvEl('div'); a.style.cssText = 'display:flex;gap:4px;justify-content:flex-end';
       a.appendChild(rubIco('voir', 'Consulter ' + r.cpt, function () { rubForm(ex, r, true); })); a.appendChild(rubIco('mod', 'Modifier ' + r.cpt, function () { rubForm(ex, r, false); }, lk));
@@ -20723,6 +20728,13 @@ var EXEC_REC = [
       auditAdd('Configuration', 'Rubriques ' + ex, (r ? 'Rubrique modifiée : ' : 'Rubrique ajoutée : ') + k + ' ' + n); guModalClose(); bkMsg('rub-msg', 'Rubrique ' + k + ' enregistrée.', 'ok'); rubRender(); }); }
     f.appendChild(ft); guModal(ro ? 'Rubrique ' + r.cpt : (r ? 'Modifier la rubrique' : 'Nouvelle rubrique'), f, 620);
   }
+  /* validation : fige les rubriques de l'exercice ; rouvrir les repasse en brouillon */
+  function rubValid(ex) {
+    var L = rubOf(ex), sf = L.filter(function (r) { return r.bmin == null || r.bmax == null; }).length;
+    if (!L.length) { bkMsg('rub-msg', 'Ajoutez au moins une rubrique avant de valider.', 'ko'); return; }
+    dirConfirm('Valider les rubriques ' + ex, 'Valider ' + pl(L.length, 'rubrique') + ' pour ' + ex + ' ? Elles ne pourront plus être modifiées sans rouvrir l’exercice.' + (sf ? ' ' + pl(sf, 'rubrique') + ' n’' + (sf > 1 ? 'ont' : 'a') + ' pas encore de budget min ou max.' : ''), 'Valider', function () { RUB_ST[ex] = 'Validé'; auditAdd('Validation', 'Rubriques ' + ex, 'Rubriques validées : ' + pl(L.length, 'rubrique')); bkMsg('rub-msg', 'Rubriques ' + ex + ' validées.', 'ok'); rubRender(); });
+  }
+  function rubReopen(ex) { dirConfirm('Rouvrir les rubriques', 'Rouvrir les rubriques ' + ex + ' ? Elles repassent en brouillon et redeviennent modifiables.', 'Rouvrir', function () { RUB_ST[ex] = 'Brouillon'; auditAdd('Configuration', 'Rubriques ' + ex, 'Rubriques rouvertes'); bkMsg('rub-msg', 'Rubriques ' + ex + ' rouvertes.', 'info'); rubRender(); }); }
   /* synchronisation : les comptes de SoftAccounting absents de l'exercice deviennent des rubriques (sans fourchette) */
   function rubSync(ex) {
     var L = rubOf(ex), nw = RUB_SA.filter(function (a) { return !L.some(function (z) { return z.cpt === a[0]; }); }), f = cvEl('div');
@@ -21067,7 +21079,7 @@ var EXEC_REC = [
     reg('cadr', 'cadr', 'cadr-body', 'cadr-msg', cadrRender, cs, function (ex) { var T = cadrTot(cadrOf(ex)); return T.ca ? 'Ventes visées ' + md(T.ca) + ' · marge ' + md(T.mg) + ' · dépenses ' + md(T.env) : 'Pas encore renseigné'; });
     reg('hypo', 'hypo', 'hypo-body', 'hypo-msg', hypoRender, cs, function (ex) { var H = hyOf(cadrOf(ex)); return 'Inflation ' + cadrDec(H.infl) + ' % · clients à ' + H.dso + ' jours · fournisseurs à ' + H.dpo + ' jours · TVA ' + cadrDec(H.tva) + ' %'; });
     reg('typc', 'typc', 'typc-body', 'typc-msg', typcRender, cs, function (ex) { var t = 0; TYP.list.forEach(function (z) { t += typBudget(ex, z.id); }); return pl(TYP.list.length, 'poste') + ' budgétaire' + (TYP.list.length > 1 ? 's' : '') + ' · budget ' + md(t) + ' · ' + TYP.list.filter(function (z) { return z.hyp; }).length + ' relié' + (TYP.list.filter(function (z) { return z.hyp; }).length > 1 ? 's' : '') + ' à une hypothèse'; });
-    reg('rub', 'rub', 'rub-body', 'rub-msg', rubRender, cs, function (ex) { var L = rubOf(ex), np = L.filter(function (r) { return r.nat === 'produits'; }).length; return pl(L.length, 'rubrique') + ' · ' + np + ' de produits, ' + (L.length - np) + ' de charges'; });
+    reg('rub', 'rub', 'rub-body', 'rub-msg', rubRender, rubBadge, function (ex) { var L = rubOf(ex), np = L.filter(function (r) { return r.nat === 'produits'; }).length; return pl(L.length, 'rubrique') + ' · ' + np + ' de produits, ' + (L.length - np) + ' de charges'; });
     reg('bex', 'bex', 'bex-body', 'bex-msg', bexRender, cs, function (ex) { var X = bexMatrix(ex), t = 0; X.ids.forEach(function (id) { X.dirs.forEach(function (d) { t += X.M[id][d.nom]; }); }); return 'Dépenses d’exploitation ' + md(t) + ' · ventes visées ' + md(cadrTot(cadrOf(ex)).ca); });
     reg('ccom', 'ccom', 'ccom-body', 'ccom-msg', ccomRender, cs, function (ex) { var cl = clesOf(ex), t = 0; cl.pools.forEach(function (p) { t += p.mt; }); return pl(cl.pools.length, 'charge commune') + ' · ' + md(t) + ' au total'; });
     reg('envl', 'envl', 'envl-body', 'envl-msg', envlRender, cs, function (ex) { var T = cadrTot(cadrOf(ex)); return T.env ? md(T.env) + ' d’enveloppes pour ' + pl(cadrDirs().length, 'direction') : 'Pas encore renseigné'; });
