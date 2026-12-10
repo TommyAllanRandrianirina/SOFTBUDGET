@@ -2175,7 +2175,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
           <button class="anp" data-go="ansit" title="Comparaison entre sites" style="display:none">Par site</button>
           <button class="anp" data-go="anplu" title="Suivi pluriannuel" style="display:none">Pluriannuel</button>
           <button class="anp" data-go="anale" title="Règles et alertes" style="display:none">Alertes</button>
-          <button data-go="ddir" title="Tableau de bord par service, poste budgétaire ou rubrique : budget, consommation, atterrissage et alertes" style="display:none">Tableau de bord par axe</button>
+          <button data-go="ddir" title="Tableau de bord par service, poste budgétaire ou rubrique : budget, consommation, atterrissage et alertes" style="display:none">Tableau de bord</button>
           <button data-go="ecarts" title="Écarts à expliquer et commentés">Écarts commentés</button>
           <button data-go="dispo">Disponibilités</button>
           <button data-go="alertes" title="Dépassements et alertes">Alertes</button>
@@ -5684,7 +5684,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
       </section>
 
       <section class="view" id="v-ddir">
-        <div class="head"><div><h1>Tableau de bord par axe</h1><p>Pour chaque service, poste budgétaire ou rubrique : budget min et max, réalisé, consommation, atterrissage et points d’attention. Choisissez un élément ou comparez-les tous.</p></div></div>
+        <div class="head"><div><h1>Tableau de bord</h1><p>Pour chaque service, poste budgétaire ou rubrique : budget min et max, réalisé, consommation, atterrissage et points d’attention. Choisissez un élément ou comparez-les tous.</p></div></div>
         <div id="ddir-body"></div>
       </section>
 
@@ -7098,7 +7098,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
     crea: ['Exécution', 'Encaissements et créances'],
     roll: ['Analyses', 'Prévisions glissantes'],
     atr: ['Atterrissage', 'Atterrissage de l’exercice'],
-    ddir: ['Analyses', 'Tableau de bord par axe'],
+    ddir: ['Analyses', 'Tableau de bord'],
     usr: ['Paramètres', 'Utilisateurs et droits'],
     roles: ['Paramètres', 'Groupes de rôles'],
     echeanc: ['Paramètres', 'Échéances'],
@@ -19975,7 +19975,7 @@ var EXEC_REC = [
           { key: 'g-plan', label: 'Budgets annuels', kids: [['bex', 'Budget d’exploitation', 'elab'], ['bpos', 'Budget par Poste Budgétaire', 'elab'], ['brub', 'Budget par rubrique', 'elab'], ['bsrv', 'Budget par Service', 'elab'], ['perso', 'Plan des salaires', 'elab'], ['inv', 'Plan d’investissement', 'elab'], ['fina', 'Financement', 'elab'], ['scen', 'Simulations', 'elab'], ['revis', 'Révisions', 'elab'], ['clot', 'Report et clôture', 'elab']] },
           { key: 'g-etats', label: 'États financiers prévisionnels', kids: [['etcr', 'Compte de résultat', 'ana'], ['etbi', 'Bilan', 'ana'], ['etfl', 'Flux de trésorerie', 'ana'], ['etra', 'Ratios et rentabilité', 'ana']] },
           { key: 'g-suivi', label: 'Exécution', kids: [['exe', 'Réalisation', 'ecr'], ['engage', 'Engagements', 'ecr'], ['real', 'Charges réalisées', 'ecr'], ['decaiss', 'Décaissements', 'ecr'], ['crea', 'Encaissements et créances', 'ecr']] },
-          { key: 'g-rapports', label: 'Analyses', kids: [['chn', 'Du cadrage à la réalisation', 'ana'], ['ddir', 'Tableau de bord par axe', 'ana'], ['ecarts', 'Analyse des écarts', 'ana'], ['roll', 'Prévisions glissantes', 'ana'], ['pluri', 'Suivi pluriannuel', 'ana'], ['alertes', 'Alertes', 'ana'], ['rapports', 'Rapports et exports', 'ana']] },
+          { key: 'g-rapports', label: 'Analyses', kids: [['chn', 'Du cadrage à la réalisation', 'ana'], ['ddir', 'Tableau de bord', 'ana'], ['ecarts', 'Analyse des écarts', 'ana'], ['roll', 'Prévisions glissantes', 'ana'], ['pluri', 'Suivi pluriannuel', 'ana'], ['alertes', 'Alertes', 'ana'], ['rapports', 'Rapports et exports', 'ana']] },
           { key: 'g-params', label: 'Paramètres', kids: [['regime', 'Général', 'prm'], ['orga', 'Organisation', 'prm'], ['roles', 'Groupes de rôles', 'prm'], ['usr', 'Utilisateurs et droits', 'prm'], ['notifcfg', 'Notifications et échéances', 'prm'], ['ctrl', 'Alertes et dépassements', 'prm']] }
         ],
         priv: [['export', 'Exporter des données', 'Peut exporter les budgets et les analyses en CSV, Excel et PDF', 2], ['tous_centres', 'Tous les centres', 'Voit les budgets de tous les centres de responsabilité (sinon : son propre centre)', 3],
