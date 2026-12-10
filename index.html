@@ -21014,7 +21014,7 @@ var EXEC_REC = [
     guModal('Types impactés — ' + nom, f, 520);
   }
   /* ----- Entreprise : exécution. Écritures importées, et prévu / réalisé par rubrique (les rubriques se définissent librement) ----- */
-  var EXE = { ex: '2026', kind: 'liq', upto: 0, axe: 'bpos', base: 'max', nat: 'charges' };
+  var EXE = { ex: '2026', kind: 'liq', upto: 0, axe: 'bpos', base: 'max', nat: 'charges', q: '' };
   var EXE_COMM = "Services communs";
   var EXE_CPT = { '60': ['601', 'Achats de fournitures'], '61': ['611', 'Services extérieurs'], '62': ['622', 'Autres services extérieurs'], '63': ['641', 'Rémunérations du personnel'], '21': ['218', 'Immobilisations corporelles'] };
   var EXE_KIND = { liq: ['Charges réalisées', 'Factures et paie comptabilisées'], pay: ['Paiements comptabilisés', 'Sorties d’argent enregistrées en comptabilité'], eng: ['Engagements', 'Bons de commande et contrats'] };
@@ -21079,7 +21079,7 @@ var EXEC_REC = [
   function exePrevu(lines, kind, upto) { return lines.reduce(function (a, l) { return a + (kind === 'eng' ? l.prevu : l.prevu * (l.pers ? upto / 12 : exeCum(upto))); }, 0); }
   function exeState(pd, re) { if (!pd) return re ? badge('Hors prévision', 'b-info') : badge('Rien de prévu', 'b-neutral'); var t = re / pd; return t > 1.05 ? badge('Au-dessus du prévu', 'b-ko') : (t > 1 ? badge('Légèrement au-dessus', 'b-warn') : badge('Dans le prévu', 'b-ok')); }
   /* ----- Réalisation : le budget saisi par poste budgétaire, par rubrique ou par service (Budgets annuels) comparé à ce qui est réalisé, payé ou engagé ----- */
-  var EXE_NAT = [['charges', 'Charges'], ['produits', 'Produits']];
+  var EXE_NAT = [['charges', 'Charges'], ['produits', 'Produits'], ['tous', 'Les deux']];
   var EXE_BASE = [['max', 'Budget max'], ['min', 'Budget min']];
   /* côté produits, le réalisé vient des ventes de la lettre de cadrage : facturées ou encaissées (pas d'engagement) */
   var EXE_KIND_P = { liq: 'Ventes facturées', pay: 'Ventes encaissées', eng: 'Engagements' };
@@ -21087,34 +21087,50 @@ var EXEC_REC = [
   function bmoWeights(L) { var t = L.reduce(function (a, o) { return a + o.tot; }, 0); return L.map(function (o) { return [o.r.cpt, t ? o.tot / t : 1 / L.length]; }); }
   function exeRender() {
     guUse(activeCode()); var b = document.getElementById('exe-body'), ex = EXE.ex, kind = EXE.kind, K = BMO_K[EXE.axe], nat = EXE.nat, upto = exeUpto(); b.innerHTML = '';
+    var NG = nat === 'tous' ? ['produits', 'charges'] : [nat], NL = { produits: 'produits', charges: 'charges' };
     var bar = cvEl('div'); bar.style.cssText = 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px';
     bar.appendChild(guSel([['2026', 'Exercice 2026'], ['2027', 'Exercice 2027']], ex, function (v) { EXE.ex = v; exeRender(); }, 'Exercice'));
     bar.appendChild(guSel(Object.keys(BMO_K).map(function (k) { return [k, 'Réalisation sur : ' + BMO_K[k].col]; }), EXE.axe, function (v) { EXE.axe = v; exeRender(); }, 'Réalisation sur'));
     bar.appendChild(guSel(EXE_BASE, EXE.base, function (v) { EXE.base = v; exeRender(); }, 'Budget max ou budget min'));
     bar.appendChild(guSel(EXE_NAT, nat, function (v) { EXE.nat = v; exeRender(); }, 'Type'));
-    bar.appendChild(guSel(Object.keys(EXE_KIND).map(function (k) { return [k, nat === 'produits' ? EXE_KIND_P[k] : EXE_KIND[k][0]]; }), kind, function (v) { EXE.kind = v; exeRender(); }, 'Données comparées'));
-    bar.appendChild(guSel(PERS_MOIS.map(function (m, i) { return [String(i + 1), 'Jusqu’à fin ' + m]; }), String(upto), function (v) { EXE.upto = +v; exeRender(); }, 'Période')); b.appendChild(bar);
-    var L = bmoOf(K, ex, EXE.base).filter(function (o) { return o.r.nat === nat; }), E = nat === 'charges' ? exeData(ex, kind).filter(function (x) { return +x.d.slice(5, 7) <= upto; }) : [], R = {}, el = {}, nr = [], rv = revOf(ex), lbl = nat === 'produits' ? EXE_KIND_P[kind] : EXE_KIND[kind][0];
-    L.forEach(function (o) { R[o.r.cpt] = 0; el[o.r.cpt] = []; });
+    bar.appendChild(guSel(Object.keys(EXE_KIND).map(function (k) { return [k, nat === 'produits' ? EXE_KIND_P[k] : (nat === 'tous' ? EXE_KIND[k][0] + ' / ' + EXE_KIND_P[k].toLowerCase() : EXE_KIND[k][0])]; }), kind, function (v) { EXE.kind = v; exeRender(); }, 'Données comparées'));
+    bar.appendChild(guSel(PERS_MOIS.map(function (m, i) { return [String(i + 1), 'Jusqu’à fin ' + m]; }), String(upto), function (v) { EXE.upto = +v; exeRender(); }, 'Période'));
+    /* recherche libre : libellé, compte ou type de chaque ligne de l'état */
+    var q = cvEl('input', 'field'); q.id = 'exe-q'; q.type = 'text'; q.placeholder = 'Rechercher (intitulé, compte, type)'; q.value = EXE.q; q.style.width = '260px'; q.setAttribute('aria-label', 'Recherche libre'); q.addEventListener('input', function () { EXE.q = q.value; exeRender(); var i = document.getElementById('exe-q'); i.focus(); i.setSelectionRange(q.value.length, q.value.length); }); bar.appendChild(q); b.appendChild(bar);
+    var LA = bmoOf(K, ex, EXE.base), qn = exeNorm(EXE.q).trim(), hit = function (t) { return !qn || exeNorm(t).indexOf(qn) >= 0; };
+    var Lc = LA.filter(function (o) { return o.r.nat === 'charges'; }), Lp = LA.filter(function (o) { return o.r.nat === 'produits'; }), R = {}, el = {}, nr = [], rv = revOf(ex);
+    var E = NG.indexOf('charges') >= 0 ? exeData(ex, kind).filter(function (x) { return +x.d.slice(5, 7) <= upto; }) : [];
+    LA.forEach(function (o) { R[o.r.cpt] = 0; el[o.r.cpt] = []; });
     /* charges : chaque écriture importée va à son élément ; produits : les ventes à date sont réparties au prorata du budget */
-    E.forEach(function (x) { var s = K.real(x, ex, L).filter(function (z) { return R[z[0]] != null; }); if (!s.length) { nr.push(x); return; } s.forEach(function (z) { R[z[0]] += x.mt * z[1]; el[z[0]].push(x); }); });
-    var vp = nat === 'produits' && rv && kind !== 'eng' ? (kind === 'pay' ? rv.enc : rv.sales).slice(0, upto) : [], sv = vp.reduce(function (a, v) { return a + v; }, 0);
-    if (L.length && sv) bmoWeights(L).forEach(function (w) { R[w[0]] += sv * w[1]; });
-    var T = { an: 0, pd: 0, re: 0 }, pdOf = function (o, n) { return kind === 'eng' ? o.tot : o.m.slice(0, n).reduce(function (a, v) { return a + v; }, 0); };
+    E.forEach(function (x) { var s = K.real(x, ex, Lc).filter(function (z) { return R[z[0]] != null; }); if (!s.length) { nr.push(x); return; } s.forEach(function (z) { R[z[0]] += x.mt * z[1]; el[z[0]].push(x); }); });
+    var vp = NG.indexOf('produits') >= 0 && rv && kind !== 'eng' ? (kind === 'pay' ? rv.enc : rv.sales).slice(0, upto) : [], sv = vp.reduce(function (a, v) { return a + v; }, 0);
+    if (Lp.length && sv) bmoWeights(Lp).forEach(function (w) { R[w[0]] += sv * w[1]; });
+    var pdOf = function (o, n) { return kind === 'eng' ? o.tot : o.m.slice(0, n).reduce(function (a, v) { return a + v; }, 0); }, lblOf = function (g) { return g === 'produits' ? EXE_KIND_P[kind] : EXE_KIND[kind][0]; };
     function row(nm, o, subt, lst, title) { var n = cvEl('div'); n.appendChild(cvEl('b', null, nm)); if (subt) n.appendChild(cvEl('div', 'hby', subt)); var dt = cvEl('button', 'btn small', 'Voir les écritures'); dt.type = 'button'; dt.style.minWidth = '150px'; dt.disabled = !lst.length; dt.addEventListener('click', function () { exeDetail(title, lst); }); var tx = cvEl('div'); tx.appendChild(cvEl('div', null, o.pd ? cadrDec(o.re / o.pd * 100) + ' %' : '—')); tx.appendChild(bar2(o.pd ? o.re / o.pd * 100 : 0, o.pd && o.re > o.pd * 1.05)); return [n, o.mn == null ? '—' : fmt(o.mn), o.mx == null ? '—' : fmt(o.mx), fmt(o.an), fmt(Math.round(o.pd)), fmt(Math.round(o.re)), (o.re - o.pd > 0 ? '+' : '') + fmt(Math.round(o.re - o.pd)), tx, exeState(o.pd, o.re), dt]; }
-    var rows = L.map(function (o) { var z = { mn: o.r.bmin, mx: o.r.bmax, an: o.tot, pd: pdOf(o, upto), re: Math.round(R[o.r.cpt]) }; T.an += z.an; T.pd += z.pd; T.re += z.re; return row(o.r.lib, z, K.cle + ' ' + o.r.code, el[o.r.cpt], o.r.lib + ' — ' + ex); });
-    if (nr.length) { var zr = { mn: null, mx: null, an: 0, pd: 0, re: nr.reduce(function (a, x) { return a + x.mt; }, 0) }; T.re += zr.re; rows.push(row('Non rattaché', zr, 'Écritures sans ' + K.nom + ' correspondant' + (K.nom === 'rubrique' ? 'e' : ''), nr, 'Écritures non rattachées — ' + ex)); }
-    var ec = T.re - T.pd; if (rows.length) rows.push([bn('Total'), '', '', bn(fmt(T.an)), bn(fmt(Math.round(T.pd))), bn(fmt(Math.round(T.re))), bn((ec > 0 ? '+' : '') + fmt(Math.round(ec))), '', '', '']);
-    var bs = EXE.base === 'min' ? 'budget min' : 'budget max';
+    function tot(t, T) { var e = T.re - T.pd; return [bn(t), '', '', bn(fmt(T.an)), bn(fmt(Math.round(T.pd))), bn(fmt(Math.round(T.re))), bn((e > 0 ? '+' : '') + fmt(Math.round(e))), '', '', '']; }
+    /* une partie de l'état par type : ses lignes retenues par la recherche, puis son total */
+    var rows = [], G = {}, nb = 0;
+    NG.forEach(function (g) {
+      var T = { an: 0, pd: 0, re: 0, n: 0 }, gl = NL[g] + ' ' + lblOf(g);
+      (g === 'produits' ? Lp : Lc).filter(function (o) { return hit([o.r.lib, o.r.code, K.cle, gl].join(' ')); }).forEach(function (o) { var z = { mn: o.r.bmin, mx: o.r.bmax, an: o.tot, pd: pdOf(o, upto), re: Math.round(R[o.r.cpt]) }; T.an += z.an; T.pd += z.pd; T.re += z.re; T.n++; rows.push(row(o.r.lib, z, K.cle + ' ' + o.r.code + (NG.length > 1 ? ' · ' + (g === 'produits' ? 'Produits' : 'Charges') : ''), el[o.r.cpt], o.r.lib + ' — ' + ex)); });
+      if (g === 'charges' && nr.length && hit('Non rattaché ' + gl)) { var zr = { mn: null, mx: null, an: 0, pd: 0, re: nr.reduce(function (a, x) { return a + x.mt; }, 0) }; T.re += zr.re; T.n++; rows.push(row('Non rattaché', zr, 'Écritures sans ' + K.nom + ' correspondant' + (K.nom === 'rubrique' ? 'e' : ''), nr, 'Écritures non rattachées — ' + ex)); }
+      if (T.n) rows.push(tot(NG.length > 1 ? 'Total des ' + NL[g] : 'Total', T)); G[g] = T; nb += T.n;
+    });
+    var bs = EXE.base === 'min' ? 'budget min' : 'budget max', lbl = NG.length > 1 ? 'Réalisé' : lblOf(nat), P = G.produits || { an: 0, pd: 0, re: 0 }, C = G.charges || { an: 0, pd: 0, re: 0 };
+    if (NG.length > 1 && G.produits.n && G.charges.n) rows.push(tot('Résultat (produits − charges)', { an: P.an - C.an, pd: P.pd - C.pd, re: P.re - C.re }));
+    var fx = qn ? ' (lignes contenant « ' + escH(EXE.q.trim()) + ' »)' : '';
     if (nat === 'produits' && kind === 'eng') b.appendChild(enBref('Les produits n’ont pas d’engagements : choisissez les ventes facturées ou encaissées.'));
     else if (ex === '2027' || (!E.length && !sv)) b.appendChild(enBref('Rien n’est encore réalisé pour l’exercice ' + ex + ' à cette date : le budget par ' + K.nom + ' est prêt, le réalisé arrivera avec les imports (Exécution › Charges réalisées).'));
-    else b.appendChild(enBref('Jusqu’à fin ' + PERS_MOIS[upto - 1] + ' ' + ex + ', <b>' + md(T.re) + '</b> de ' + (nat === 'produits' ? 'produits' : 'charges') + ' (' + lbl.toLowerCase() + ') pour <b>' + md(T.pd) + '</b> prévus sur le ' + bs + ' : ' + (ec > 0 ? '<b style="color:' + (nat === 'produits' ? '#047857' : '#B45309') + '">' + md(ec) + ' de plus</b>' : '<b style="color:' + (nat === 'produits' ? '#B45309' : '#047857') + '">' + md(-ec) + ' de moins</b>') + '. Le prévu suit les mois saisis dans Budgets annuels › Budget ' + K.titre + '.'));
-    b.appendChild(dpTiles([['Budget de l’exercice', fmt(T.an) + ' MGA', 'brand', bs], ['Prévu à date', fmt(Math.round(T.pd)) + ' MGA', 'info', kind === 'eng' ? 'tout l’exercice' : 'fin ' + PERS_MOIS[upto - 1]], [lbl, fmt(Math.round(T.re)) + ' MGA', 'ok'], ['Écart', (ec > 0 ? '+' : '') + fmt(Math.round(ec)) + ' MGA', ec > 0 === (nat === 'charges') && ec ? 'warn' : 'ok']], { cols: 4 }));
+    else if (NG.length > 1) b.appendChild(enBref('Jusqu’à fin ' + PERS_MOIS[upto - 1] + ' ' + ex + fx + ', <b>' + md(P.re) + '</b> de produits pour ' + md(P.pd) + ' prévus et <b>' + md(C.re) + '</b> de charges pour ' + md(C.pd) + ' prévus sur le ' + bs + ' : le résultat réalisé est de <b>' + md(P.re - C.re) + '</b> pour ' + md(P.pd - C.pd) + ' prévus. Le prévu suit les mois saisis dans Budgets annuels › Budget ' + K.titre + '.'));
+    else { var ec = G[nat].re - G[nat].pd; b.appendChild(enBref('Jusqu’à fin ' + PERS_MOIS[upto - 1] + ' ' + ex + fx + ', <b>' + md(G[nat].re) + '</b> de ' + NL[nat] + ' (' + lbl.toLowerCase() + ') pour <b>' + md(G[nat].pd) + '</b> prévus sur le ' + bs + ' : ' + (ec > 0 ? '<b style="color:' + (nat === 'produits' ? '#047857' : '#B45309') + '">' + md(ec) + ' de plus</b>' : '<b style="color:' + (nat === 'produits' ? '#B45309' : '#047857') + '">' + md(-ec) + ' de moins</b>') + '. Le prévu suit les mois saisis dans Budgets annuels › Budget ' + K.titre + '.')); }
+    if (NG.length > 1) b.appendChild(dpTiles([['Produits', fmt(Math.round(P.re)) + ' MGA', 'ok', 'prévu ' + md(P.pd)], ['Charges', fmt(Math.round(C.re)) + ' MGA', 'warn', 'prévu ' + md(C.pd)], ['Résultat réalisé', fmt(Math.round(P.re - C.re)) + ' MGA', P.re - C.re >= 0 ? 'ok' : 'ko', 'produits moins charges'], ['Résultat prévu à date', fmt(Math.round(P.pd - C.pd)) + ' MGA', 'brand', bs]], { cols: 4 }));
+    else { var T1 = G[nat], e1 = T1.re - T1.pd; b.appendChild(dpTiles([['Budget de l’exercice', fmt(T1.an) + ' MGA', 'brand', bs], ['Prévu à date', fmt(Math.round(T1.pd)) + ' MGA', 'info', kind === 'eng' ? 'tout l’exercice' : 'fin ' + PERS_MOIS[upto - 1]], [lbl, fmt(Math.round(T1.re)) + ' MGA', 'ok'], ['Écart', (e1 > 0 ? '+' : '') + fmt(Math.round(e1)) + ' MGA', e1 > 0 === (nat === 'charges') && e1 ? 'warn' : 'ok']], { cols: 4 })); }
     function blk(t, node, hint) { var x = cvEl('section', 'co-blk'); x.appendChild(cvEl('div', 'kb-h', t)); if (hint) { var hh = cvEl('div', 'hint', hint); hh.style.marginBottom = '8px'; x.appendChild(hh); } x.appendChild(node); b.appendChild(x); }
-    blk('Réalisation ' + ex + ' ' + K.titre + ' : ' + (nat === 'produits' ? 'produits' : 'charges'), dpMini([K.col, 'Budget min (MGA)', 'Budget max (MGA)', 'Budget retenu (MGA)', 'Prévu à date (MGA)', lbl + ' (MGA)', 'Écart (MGA)', 'Taux', 'Situation', ''], rows, [1, 2, 3, 4, 5, 6], K.vide + ' de ' + (nat === 'produits' ? 'produits' : 'charges') + ' pour cet exercice.'), nat === 'produits' ? 'Les ventes à date sont réparties entre les éléments de produits au prorata de leur budget.' : K.aide);
-    /* cumul mensuel : prévu des mois saisis, réalisé des écritures rattachées */
-    var cm = [], cp = [], sr = 0; for (var m = 1; m <= upto; m++) { sr += nat === 'produits' ? vp[m - 1] || 0 : E.filter(function (x) { return +x.d.slice(5, 7) === m; }).reduce(function (a, x) { return a + x.mt; }, 0); cm.push(Math.round(sr)); cp.push(Math.round(L.reduce(function (a, o) { return a + pdOf(o, m); }, 0))); }
-    if (T.re && upto > 1) { var card = cvEl('div', 'card'); card.style.padding = '14px 16px'; card.appendChild(dpLineChart([{ name: 'Prévu (cumul)', color: DPC.brand, dash: true, data: cp }, { name: lbl + ' (cumul)', color: DPC.ok, data: cm }], BVMOIS.slice(0, upto))); blk('Cumul depuis janvier', card); }
+    var hint = NG.map(function (g) { return g === 'produits' ? 'Les ventes à date sont réparties entre les éléments de produits au prorata de leur budget.' : K.aide; }).join(' ');
+    blk('Réalisation ' + ex + ' ' + K.titre + ' : ' + (NG.length > 1 ? 'produits et charges' : NL[nat]), dpMini([K.col, 'Budget min (MGA)', 'Budget max (MGA)', 'Budget retenu (MGA)', 'Prévu à date (MGA)', lbl + ' (MGA)', 'Écart (MGA)', 'Taux', 'Situation', ''], rows, [1, 2, 3, 4, 5, 6], qn ? 'Aucune ligne ne contient « ' + EXE.q.trim() + ' ».' : K.vide + ' de ' + (NG.length > 1 ? 'produits ni de charges' : NL[nat]) + ' pour cet exercice.'), hint);
+    /* cumul mensuel d'un seul type : prévu des mois saisis, réalisé des écritures rattachées */
+    var L = nat === 'produits' ? Lp : Lc, cm = [], cp = [], sr = 0; for (var m = 1; m <= upto; m++) { sr += nat === 'produits' ? vp[m - 1] || 0 : E.filter(function (x) { return +x.d.slice(5, 7) === m; }).reduce(function (a, x) { return a + x.mt; }, 0); cm.push(Math.round(sr)); cp.push(Math.round(L.reduce(function (a, o) { return a + pdOf(o, m); }, 0))); }
+    if (NG.length === 1 && !qn && G[nat].re && upto > 1) { var card = cvEl('div', 'card'); card.style.padding = '14px 16px'; card.appendChild(dpLineChart([{ name: 'Prévu (cumul)', color: DPC.brand, dash: true, data: cp }, { name: lbl + ' (cumul)', color: DPC.ok, data: cm }], BVMOIS.slice(0, upto))); blk('Cumul depuis janvier', card); }
     if (E.length) { var all = cvEl('div'), bl = cvEl('button', 'btn', 'Voir toutes les écritures'); bl.type = 'button'; bl.addEventListener('click', function () { exeDetail('Écritures de l’exercice ' + ex, E); }); all.appendChild(bl); b.appendChild(all); }
   }
   /* Détail des écritures importées, sous chaque écran d'import de l'Entreprise (Charges réalisées, Paiements, Engagements) */
