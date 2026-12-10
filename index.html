@@ -20613,20 +20613,20 @@ var EXEC_REC = [
     if (!REV[ex]) { var M = entModel(ex), c = cadrOf(ex), tt = c.ca.reduce(function (a, l) { return a + (l.vol || 0) * (l.prix || 0); }, 0) || 1, lines = c.ca.map(function (l, li) { var ca = (l.vol || 0) * (l.prix || 0); return SAISON.map(function (w, m) { return Math.round(ca * w * (1 + 0.025 * Math.sin(m * 0.9 + 1 + li))); }); }); REV[ex] = { lines: lines, sales: z12().map(function (v, m) { return lines.reduce(function (a, ln) { return a + ln[m]; }, 0); }), enc: M.enc.map(function (v, m) { return Math.round(v * (1 + 0.03 * Math.sin(m * 1.1))); }) }; }
     return REV[ex];
   }
-  var CHN = { ex: '2026' };
+  var CHN = { ex: '2026', q: '' };
   function chnRender() {
     guUse(activeCode()); var ex = CHN.ex, b = document.getElementById('chn-body'); b.innerHTML = '';
     var c = cadrOf(ex), upto = ROLLV.arr, has = !!revOf(ex);
-    var bar = cvEl('div'); bar.style.cssText = 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px'; bar.appendChild(guSel([['2026', 'Exercice 2026'], ['2027', 'Exercice 2027']], ex, function (v) { CHN.ex = v; chnRender(); }, 'Exercice')); bar.appendChild(badge(c.st === 'Validé' ? 'Cadrage validé' : 'Cadrage en brouillon', c.st === 'Validé' ? 'b-ok' : 'b-warn')); if (has) bar.appendChild(cvEl('span', 'hint', 'Situation à fin ' + PERS_MOIS[upto - 1] + ' ' + ex)); b.appendChild(bar);
+    var bar = cvEl('div'); bar.style.cssText = 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px'; bar.appendChild(guSel([['2026', 'Exercice 2026'], ['2027', 'Exercice 2027']], ex, function (v) { CHN.ex = v; chnRender(); }, 'Exercice')); bar.appendChild(badge(c.st === 'Validé' ? 'Cadrage validé' : 'Cadrage en brouillon', c.st === 'Validé' ? 'b-ok' : 'b-warn')); bar.appendChild(exeQ(CHN, chnRender, 'chn-q')); if (has) bar.appendChild(cvEl('span', 'hint', 'Situation à fin ' + PERS_MOIS[upto - 1] + ' ' + ex)); b.appendChild(bar);
     /* fourchettes min-max : chaque poste, rubrique et service doit atterrir entre son budget min et son budget max (réalisé à date + mois restants saisis) */
     var fr = [];
     Object.keys(BMO_K).forEach(function (k) {
-      var K = BMO_K[k], A = exeAxe({ ex: ex, kind: 'liq', upto: 0, axe: k, base: 'max', nat: 'tous', q: '' }), vide = !!exeEmpty(A);
+      var K = BMO_K[k], A = exeAxe({ ex: ex, kind: 'liq', upto: 0, axe: k, base: 'max', nat: 'tous', q: CHN.q }), vide = !!exeEmpty(A);
       A.NG.forEach(function (g) { A.G[g].it.forEach(function (z) { if (z.nr) return; var v = vide ? z.an : z.re + z.fin, r = bmoRange(z, v); fr.push({ lv: !r ? 1 : (r[0] === 'b-ok' ? 2 : 0), row: [K.col, exeName(z), z.mn == null ? '—' : fmt(z.mn), z.mx == null ? '—' : fmt(z.mx), vide ? '—' : fmt(Math.round(z.re)), fmt(Math.round(v)), r ? badge(r[1], r[0]) : badge('Sans fourchette', 'b-warn')] }); }); });
     });
     fr.sort(function (p, q) { return p.lv - q.lv; });
     var x4 = cvEl('section', 'co-blk'); x4.appendChild(cvEl('div', 'kb-h', 'Fourchettes min-max par élément')); var h4 = cvEl('div', 'hint', (has ? 'Atterrissage : réalisé à fin ' + PERS_MOIS[upto - 1] + ' plus les mois restants saisis dans Budgets annuels' : 'Sans réalisé pour ' + ex + ', c’est le budget saisi dans Budgets annuels qui est contrôlé') + ' (base : budget max). Les éléments hors fourchette passent en premier.'); h4.style.marginBottom = '8px'; x4.appendChild(h4);
-    x4.appendChild(dpMini(['Axe', 'Élément', 'Budget min (MGA)', 'Budget max (MGA)', 'Réalisé à date (MGA)', 'Atterrissage (MGA)', 'Constat'], fr.map(function (f) { return f.row; }), [2, 3, 4, 5], 'Aucun élément dans le Cadre de l’entreprise.')); b.appendChild(x4);
+    x4.appendChild(dpMini(['Axe', 'Élément', 'Budget min (MGA)', 'Budget max (MGA)', 'Réalisé à date (MGA)', 'Atterrissage (MGA)', 'Constat'], fr.map(function (f) { return f.row; }), [2, 3, 4, 5], CHN.q.trim() ? 'Aucun élément ne contient « ' + CHN.q.trim() + ' ».' : 'Aucun élément dans le Cadre de l’entreprise.')); b.appendChild(x4);
   }
   /* ----- Entreprise : budget d'exploitation de l'exercice, réparti par type de dépense et par direction ----- */
   var BEXV = { ex: '2027' };
@@ -21059,9 +21059,13 @@ var EXEC_REC = [
     bar.appendChild(guSel(EXE_NAT, nat, function (v) { S.nat = v; again(); }, 'Type'));
     bar.appendChild(guSel(Object.keys(EXE_KIND).map(function (k) { return [k, nat === 'produits' ? EXE_KIND_P[k] : (nat === 'tous' ? EXE_KIND[k][0] + ' / ' + EXE_KIND_P[k].toLowerCase() : EXE_KIND[k][0])]; }), S.kind, function (v) { S.kind = v; again(); }, 'Données comparées'));
     bar.appendChild(guSel(PERS_MOIS.map(function (m, i) { return [String(i + 1), 'Jusqu’à fin ' + m]; }), String(exeUpto(S)), function (v) { S.upto = +v; again(); }, 'Période'));
-    /* recherche libre : libellé, compte ou type de chaque ligne de l'état */
-    var q = cvEl('input', 'field'); q.id = qid; q.type = 'text'; q.placeholder = 'Rechercher (intitulé, compte, type)'; q.value = S.q; q.style.width = '260px'; q.setAttribute('aria-label', 'Recherche libre'); q.addEventListener('input', function () { S.q = q.value; again(); var i = document.getElementById(qid); i.focus(); i.setSelectionRange(q.value.length, q.value.length); }); bar.appendChild(q);
+    bar.appendChild(exeQ(S, again, qid));
     return bar;
+  }
+  /* recherche libre : libellé, compte ou type de chaque ligne de l'état (S.q), le curseur reste dans le champ après le rendu */
+  function exeQ(S, again, qid) {
+    var q = cvEl('input', 'field'); q.id = qid; q.type = 'text'; q.placeholder = 'Rechercher (intitulé, compte, type)'; q.value = S.q; q.style.width = '260px'; q.setAttribute('aria-label', 'Recherche libre'); q.addEventListener('input', function () { S.q = q.value; again(); var i = document.getElementById(qid); i.focus(); i.setSelectionRange(q.value.length, q.value.length); });
+    return q;
   }
   /* Lignes de l'état par poste, rubrique ou service : budget et mois saisis (Budgets annuels), réalisé rattaché jusqu'à la période, prévision des mois restants */
   function exeAxe(S) {
