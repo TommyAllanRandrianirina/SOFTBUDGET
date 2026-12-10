@@ -2062,7 +2062,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
           <button data-go="etbi" style="display:none">Bilan</button>
           <button data-go="etfl" style="display:none">Flux de trésorerie</button>
           <button data-go="etra" style="display:none">Ratios et rentabilité</button>
-          <button data-go="exe" title="Budget, réalisé et détail des écritures importées" style="display:none">Prévu et réalisé</button>
+          <button data-go="exe" title="Budget par poste budgétaire, par rubrique ou par service comparé au réalisé" style="display:none">Réalisation</button>
           <button data-go="cvu" title="Vue d’ensemble du cadre" style="display:none">Vue d’ensemble du cadre</button>
           <button data-go="bex" title="Budget d’exploitation par type de dépense et par direction" style="display:none">Budget d’exploitation</button>
           <button class="sub2" data-go="bpos" title="Budget par poste budgétaire réparti sur 12 mois" style="display:none">Budget par Poste Budgétaire</button>
@@ -5806,7 +5806,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
       </section>
 
       <section class="view" id="v-exe">
-        <div class="head"><div><h1>Prévu et réalisé</h1><p>Le budget de l’exercice comparé aux écritures importées de la comptabilité, par rubrique et par direction</p></div></div>
+        <div class="head"><div><h1>Réalisation</h1><p>Le budget saisi par poste budgétaire, par rubrique ou par service comparé aux écritures importées de la comptabilité</p></div></div>
         <div id="exe-body"></div>
       </section>
 
@@ -7095,7 +7095,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
     etbi: ['États financiers prévisionnels', 'Bilan'],
     etfl: ['États financiers prévisionnels', 'Flux de trésorerie'],
     etra: ['États financiers prévisionnels', 'Ratios et rentabilité'],
-    exe: ['Exécution', 'Prévu et réalisé'],
+    exe: ['Exécution', 'Réalisation'],
     crea: ['Exécution', 'Encaissements et créances'],
     roll: ['Analyses', 'Prévisions glissantes'],
     atr: ['Atterrissage', 'Par direction'],
@@ -15506,7 +15506,7 @@ var EXEC_REC = [
       putE('g-budgets', [['camp', 'Campagnes'], ['collecte', 'Collecte'], ['conso', 'Consolidation'], ['arb', 'Validation']]);
       putE('g-plan', [['bex', 'Budget d’exploitation', 'Budget d’exploitation par type de dépense et par direction'], ['bpos'], ['brub'], ['bsrv'], ['perso', 'Plan des salaires', 'Plan de rémunération tenu par les Ressources Humaines'], ['inv', 'Plan d’investissement'], ['fina', 'Financement', 'Emprunts, intérêts et trésorerie de départ'], ['scen', 'Simulations', 'Simulations : scénarios prudent, central et optimiste'], ['revis', 'Révisions'], ['clot', 'Report et clôture', 'Report et clôture de l’exercice']]);
       putE('g-etats', [['etcr', 'Compte de résultat'], ['etbi', 'Bilan'], ['etfl', 'Flux de trésorerie'], ['etra', 'Ratios et rentabilité']]);
-      putE('g-suivi', [['exe', 'Prévu et réalisé'], ['engage', 'Engagements'], ['real', 'Charges réalisées'], ['decaiss', 'Décaissements'], ['crea', 'Encaissements et créances']]);
+      putE('g-suivi', [['exe', 'Réalisation'], ['engage', 'Engagements'], ['real', 'Charges réalisées'], ['decaiss', 'Décaissements'], ['crea', 'Encaissements et créances']]);
       putE('g-rapports', [['chn', 'Du cadrage à la réalisation'], ['ddir'], ['ecarts', 'Analyse des écarts'], ['roll'], ['pluri'], ['alertes'], ['rapports', 'Rapports et exports', 'États à éditer, exports, comparaison de versions et bilan d’exécution']]);
       putE('g-params', [['regime', 'Général', 'Profil, mode de gestion et modules'], ['orga', 'Organisation', 'Directions, services et centres de responsabilité'], ['roles'], ['usr'], ['notifcfg', 'Notifications et échéances'], ['ctrl', 'Alertes et dépassements', 'Alertes et dépassements']]);
       navSetGroup(document.getElementById('g-pcadre'), 'Cadre de l’entreprise', 'Lettre de cadrage, cadre budgétaire et clés de répartition'); navSetGroup(document.getElementById('g-plan'), 'Budgets annuels', 'Budget d’exploitation, masse salariale, investissements, financement, simulations, révisions et clôture'); navSetGroup(document.getElementById('g-etats'), 'États financiers prévisionnels', 'Compte de résultat, bilan, flux de trésorerie et ratios');
@@ -19978,7 +19978,7 @@ var EXEC_REC = [
           { key: 'g-budgets', label: 'Élaboration', kids: [['camp', 'Campagnes', 'elab'], ['collecte', 'Collecte', 'elab'], ['conso', 'Consolidation', 'elab'], ['arb', 'Validation', 'elab']] },
           { key: 'g-plan', label: 'Budgets annuels', kids: [['bex', 'Budget d’exploitation', 'elab'], ['bpos', 'Budget par Poste Budgétaire', 'elab'], ['brub', 'Budget par rubrique', 'elab'], ['bsrv', 'Budget par Service', 'elab'], ['perso', 'Plan des salaires', 'elab'], ['inv', 'Plan d’investissement', 'elab'], ['fina', 'Financement', 'elab'], ['scen', 'Simulations', 'elab'], ['revis', 'Révisions', 'elab'], ['clot', 'Report et clôture', 'elab']] },
           { key: 'g-etats', label: 'États financiers prévisionnels', kids: [['etcr', 'Compte de résultat', 'ana'], ['etbi', 'Bilan', 'ana'], ['etfl', 'Flux de trésorerie', 'ana'], ['etra', 'Ratios et rentabilité', 'ana']] },
-          { key: 'g-suivi', label: 'Exécution', kids: [['exe', 'Prévu et réalisé', 'ecr'], ['engage', 'Engagements', 'ecr'], ['real', 'Charges réalisées', 'ecr'], ['decaiss', 'Décaissements', 'ecr'], ['crea', 'Encaissements et créances', 'ecr']] },
+          { key: 'g-suivi', label: 'Exécution', kids: [['exe', 'Réalisation', 'ecr'], ['engage', 'Engagements', 'ecr'], ['real', 'Charges réalisées', 'ecr'], ['decaiss', 'Décaissements', 'ecr'], ['crea', 'Encaissements et créances', 'ecr']] },
           { key: 'g-rapports', label: 'Analyses', kids: [['chn', 'Du cadrage à la réalisation', 'ana'], ['ddir', 'Tableau de bord par direction', 'ana'], ['ecarts', 'Analyse des écarts', 'ana'], ['roll', 'Prévisions glissantes', 'ana'], ['pluri', 'Suivi pluriannuel', 'ana'], ['alertes', 'Alertes', 'ana'], ['rapports', 'Rapports et exports', 'ana']] },
           { key: 'g-params', label: 'Paramètres', kids: [['regime', 'Général', 'prm'], ['orga', 'Organisation', 'prm'], ['roles', 'Groupes de rôles', 'prm'], ['usr', 'Utilisateurs et droits', 'prm'], ['notifcfg', 'Notifications et échéances', 'prm'], ['ctrl', 'Alertes et dépassements', 'prm']] }
         ],
@@ -20636,7 +20636,7 @@ var EXEC_REC = [
     var rows = [
       [chnL('Objectif de ventes', 'Lettre de cadrage'), fmt(M.ca), fmt(Math.round(salesTD)), has ? fmt(salesRe) : '—', ec(salesTD, salesRe), link('Ouvrir le cadrage', 'cadr')],
       [chnL('Marge visée', 'taux de marge des lignes d’activité'), fmt(M.mg), fmt(Math.round(salesTD * mgr)), has ? fmt(Math.round(salesRe * mgr)) : '—', ec(salesTD * mgr, has ? salesRe * mgr : null), ''],
-      [chnL('Dépenses budgétées', 'enveloppes des directions + charges communes'), fmt(dep), fmt(Math.round(depTD)), has ? fmt(re) : '—', ec(depTD, has ? re : null), link('Prévu et réalisé', 'exe')],
+      [chnL('Dépenses budgétées', 'enveloppes des directions + charges communes'), fmt(dep), fmt(Math.round(depTD)), has ? fmt(re) : '—', ec(depTD, has ? re : null), link('Réalisation', 'exe')],
       [chnL('  dont masse salariale', 'postes validés'), fmt(B.filter(function (l) { return l.pers; }).reduce(function (a, l) { return a + l.prevu; }, 0)), fmt(Math.round(exePrevu(B.filter(function (l) { return l.pers; }), 'liq', upto))), has ? fmt(E.filter(function (x) { return x.nat === '63'; }).reduce(function (a, x) { return a + x.mt; }, 0)) : '—', '', link('Masse salariale', 'perso')],
       [chnL('  dont charges communes', 'partagées entre les directions'), fmt(M.CC), fmt(Math.round(exePrevu(B.filter(function (l) { return l.comm; }), 'liq', upto))), has ? fmt(E.filter(function (x) { return x.dir === EXE_COMM; }).reduce(function (a, x) { return a + x.mt; }, 0)) : '—', '', link('Charges communes', 'ccom')],
       [bn('Résultat d’exploitation'), bn(fmt(Math.round(resP))), bn(fmt(Math.round(resTD))), has ? bn(fmt(Math.round(resRe))) : '—', ec(resTD, resRe), ''],
@@ -20701,14 +20701,20 @@ var EXEC_REC = [
   var BMO_K = {
     bpos: { id: 'bpos', src: 'typc', nom: 'poste', col: 'Poste budgétaire', vide: 'Aucun poste budgétaire', titre: 'par poste budgétaire', cle: 'Comptes', lien: 'Ouvrir les postes budgétaires', base: {}, mo: {}, again: bposRender,
       items: function (ex) { return TYP.list.map(function (t) { return { cpt: t.id, code: t.comptes || '—', lib: t.nom, nat: t.nat || 'charges', bmin: t.bmin, bmax: t.bmax, bud: typBudget(ex, t.id) }; }); },
-      stat: function (ex) { var c = cadrOf(ex); return badge(c.st === 'Validé' ? 'Cadrage validé' : 'Brouillon', c.st === 'Validé' ? 'b-ok' : 'b-warn'); } },
+      stat: function (ex) { var c = cadrOf(ex); return badge(c.st === 'Validé' ? 'Cadrage validé' : 'Brouillon', c.st === 'Validé' ? 'b-ok' : 'b-warn'); },
+      aide: 'Chaque écriture va au poste dont elle remplit les critères (comptes, analytique, mots du libellé).', real: function (x) { return [[typOf(x), 1]]; } },
     brub: { id: 'brub', src: 'rub', nom: 'rubrique', col: 'Rubrique', vide: 'Aucune rubrique', titre: 'par rubrique', cle: 'Compte général', lien: 'Ouvrir les rubriques', base: {}, mo: {}, again: brubRender,
       items: function (ex) { return catOf(RUB_K, ex).map(function (r) { return { cpt: r.cpt, code: r.cpt, lib: r.lib, nat: r.nat, bmin: r.bmin, bmax: r.bmax }; }); },
-      stat: function (ex) { return catBadge(RUB_K, ex); } },
+      stat: function (ex) { return catBadge(RUB_K, ex); },
+      aide: 'Chaque écriture va à la rubrique dont le compte général commence par son compte.', real: function (x, ex, L) { var o = L.filter(function (z) { return z.r.cpt.indexOf(x.cpt) === 0; })[0]; return o ? [[o.r.cpt, 1]] : []; } },
     bsrv: { id: 'bsrv', src: 'serv', nom: 'service', col: 'Service', vide: 'Aucun service', titre: 'par service', cle: 'Compte analytique', lien: 'Ouvrir les services', base: {}, mo: {}, again: bsrvRender,
       items: function (ex) { return catOf(SRV_K, ex).map(function (r) { return { cpt: r.cpt, code: r.cpt, lib: r.lib, nat: r.nat, bmin: r.bmin, bmax: r.bmax }; }); },
-      stat: function (ex) { return catBadge(SRV_K, ex); } }
+      stat: function (ex) { return catBadge(SRV_K, ex); },
+      aide: 'Chaque écriture va aux services de sa direction (préfixe du compte analytique), au prorata de leur budget ; les charges communes sont d’abord partagées selon leur clé.',
+      real: function (x, ex, L) { var sh = exeShares(x, ex), out = []; Object.keys(sh).forEach(function (d) { var S = L.filter(function (o) { return SRV_DIR[o.r.cpt.split('-')[0]] === d; }); bmoWeights(S).forEach(function (w) { out.push([w[0], sh[d] * w[1]]); }); }); return out; } }
   };
+  /* direction de chaque famille de comptes analytiques (préfixe du compte) */
+  var SRV_DIR = { DG: 'Direction Générale', FIN: 'Direction Financière', COM: 'Direction Commerciale', IT: 'IT & Digital', RH: 'Ressources Humaines' };
   var BMO_BASE = [['max', 'Répartir le budget max'], ['min', 'Répartir le budget min']];
   function bposRender() { bmoRender(BMO_K.bpos); }
   function brubRender() { bmoRender(BMO_K.brub); }
@@ -20722,9 +20728,10 @@ var EXEC_REC = [
     for (k = 0; k < 11; k++) m.push(s ? Math.round(tot * cur[k] / s) : Math.round(tot / 12));
     m.push(tot - m.reduce(function (a, v) { return a + v; }, 0)); return m;
   }
-  function bmoOf(K, ex) {
-    var base = bmoBase(K, ex), mo = K.mo[ex] || (K.mo[ex] = {});
-    return K.items(ex).map(function (r) { var t = bmoTot(r, base), cur = mo[r.cpt]; if (!cur || cur.reduce(function (a, v) { return a + v; }, 0) !== t) cur = mo[r.cpt] = bmoSplit(t, cur); return { r: r, tot: t, m: cur }; });
+  /* base : par défaut celle de l'écran Budget par … ; une autre base reprend le profil des mois saisis sans le modifier */
+  function bmoOf(K, ex, base) {
+    var b0 = bmoBase(K, ex), mo = K.mo[ex] || (K.mo[ex] = {});
+    return K.items(ex).map(function (r) { var t = bmoTot(r, b0), cur = mo[r.cpt], t2; if (!cur || cur.reduce(function (a, v) { return a + v; }, 0) !== t) cur = mo[r.cpt] = bmoSplit(t, cur); if (!base || base === b0) return { r: r, tot: t, m: cur }; t2 = bmoTot(r, base); return { r: r, tot: t2, m: bmoSplit(t2, cur) }; });
   }
   function bmoSum(K, ex) { var L = bmoOf(K, ex), t = L.reduce(function (a, x) { return a + x.tot; }, 0); return pl(L.length, K.nom) + ' · ' + (bmoBase(K, ex) === 'min' ? 'budget min' : 'budget max') + ' réparti : ' + md(t); }
   function bmoRender(K) {
@@ -20747,31 +20754,6 @@ var EXEC_REC = [
     [['Total des produits', tP, 'produits'], ['Total des charges', tC, 'charges']].forEach(function (z) { var s = z[1].reduce(function (a, v) { return a + v; }, 0); if (L.some(function (o) { return (o.r.nat === 'produits') === (z[2] === 'produits'); })) rows.push([bn(z[0]), '', ''].concat(z[1].map(function (v) { return bn(fmt(v)); }), [bn(fmt(s)), ''])); });
     var nums = [1, 2]; ROLLM.forEach(function (m, i) { nums.push(i + 3); }); nums.push(15);
     var t = dpMini([K.col, 'Budget min', 'Budget max'].concat(ROLLM, ['Total', '']), rows, nums, K.vide + ' pour cet exercice : créez-en dans le Cadre de l’entreprise.'); t.querySelector('table').style.minWidth = '1500px'; x.appendChild(t); b.appendChild(x);
-  }
-  /* Exécution : type de dépense × direction (les charges communes sont réparties selon leur clé) et ventes réalisées par ligne d'activité */
-  function exeMatrixBlock(b, ex, kind, C, upto) {
-    var dirs = cadrDirs(), ids = TYP.list.map(function (t) { return t.id; }).concat(['AUT']), R = {}, P = {}; ids.forEach(function (id) { R[id] = {}; P[id] = {}; dirs.forEach(function (d) { R[id][d.nom] = 0; P[id][d.nom] = 0; }); });
-    C.E.forEach(function (x) { var id = typOf(x), sh = exeShares(x, ex); Object.keys(sh).forEach(function (d) { if (R[id] && R[id][d] != null) R[id][d] += x.mt * sh[d]; }); });
-    C.B.forEach(function (l) { var id = typOf(l), sh = exeShares(l, ex), pv = exePrevu([l], kind, upto); Object.keys(sh).forEach(function (d) { if (P[id] && P[id][d] != null) P[id][d] += pv * sh[d]; }); });
-    var colR = dirs.map(function () { return 0; }), colP = dirs.map(function () { return 0; }), rows = [];
-    ids.forEach(function (id) {
-      var t = typById(id), tr = 0, tp = 0; dirs.forEach(function (d) { tr += R[id][d.nom]; tp += P[id][d.nom]; }); if (id === 'AUT' && !tr && !tp) return;
-      var cells = dirs.map(function (d, i) { var r = R[id][d.nom], p = P[id][d.nom]; colR[i] += r; colP[i] += p; var n = cvEl('div'); n.appendChild(cvEl('div', null, r ? fmt(Math.round(r)) : '—')); n.appendChild(cvEl('div', 'hby', 'prévu ' + (p ? fmt(Math.round(p)) : '—'))); return n; });
-      var tt = cvEl('div'); tt.appendChild(cvEl('div', null, fmt(Math.round(tr)))); tt.appendChild(cvEl('div', 'hby', 'prévu ' + fmt(Math.round(tp)))); var nm = cvEl('div'); nm.appendChild(cvEl('b', null, t ? t.nom : 'Non classé')); if (t && t.repart === 'cle') nm.appendChild(cvEl('div', 'hby', typRepLabel(t)));
-      rows.push([nm].concat(cells, [tt]));
-    });
-    var totR = colR.reduce(function (a, v) { return a + v; }, 0), totP = colP.reduce(function (a, v) { return a + v; }, 0);
-    rows.push([bn('Total')].concat(colR.map(function (v, i) { var n = cvEl('div'); n.appendChild(bn(fmt(Math.round(v)))); n.appendChild(cvEl('div', 'hby', 'prévu ' + fmt(Math.round(colP[i])))); return n; }), [(function () { var n = cvEl('div'); n.appendChild(bn(fmt(Math.round(totR)))); n.appendChild(cvEl('div', 'hby', 'prévu ' + fmt(Math.round(totP)))); return n; })()]));
-    var x = cvEl('section', 'co-blk'); x.appendChild(cvEl('div', 'kb-h', EXE_KIND[kind][0] + ' par type de dépense et par direction (MGA)')); var h = cvEl('div', 'hint', 'Chaque case montre le réalisé et, dessous, le prévu à date. Les charges communes sont réparties entre les directions selon la clé de leur type.'); h.style.marginBottom = '8px'; x.appendChild(h);
-    x.appendChild(dpMini(['Type de dépense'].concat(dirs.map(function (d) { return d.nom; }), ['Total']), rows, dirs.map(function (d, i) { return i + 1; }).concat([dirs.length + 1]), '')); b.appendChild(x);
-  }
-  function exeVentesBlock(b, ex, upto) {
-    var c = cadrOf(ex), rv = revOf(ex), cum = function (a, n) { return a.slice(0, n).reduce(function (s, v) { return s + v; }, 0); }, tp = 0, tr = 0, rows = c.ca.map(function (l, i) {
-      var v = Math.round((l.vol || 0) * (l.prix || 0)), pd = Math.round(v * cum(SAISON, upto)), re = rv ? cum(rv.lines[i] || [], upto) : null; tp += pd; tr += re || 0; var tx = cvEl('div'); tx.appendChild(cvEl('div', null, re != null && pd ? cadrDec(re / pd * 100) + ' %' : '—')); tx.appendChild(bar2(re != null && pd ? re / pd * 100 : 0, false));
-      return [l.lib, fmt(v), fmt(pd), re != null ? fmt(re) : '—', re != null ? (re - pd >= 0 ? '+' : '') + fmt(Math.round(re - pd)) : '—', tx];
-    });
-    if (rows.length) rows.push([bn('Total des ventes'), bn(fmt(cadrTot(c).ca)), bn(fmt(Math.round(tp))), rv ? bn(fmt(tr)) : '—', rv ? bn((tr - tp >= 0 ? '+' : '') + fmt(Math.round(tr - tp))) : '—', '']);
-    var x = cvEl('section', 'co-blk'); x.appendChild(cvEl('div', 'kb-h', 'Ventes : objectif et réalisé par ligne d’activité (MGA)')); x.appendChild(dpMini(['Ligne d’activité', 'Ventes visées', 'Prévu à date', 'Facturé à date', 'Écart', 'Taux'], rows, [1, 2, 3, 4], 'Aucune vente visée.')); b.appendChild(x);
   }
   /* ----- Entreprise : catalogues de l'exercice (rubriques et services) : code, intitulé, produits ou charges, budget min et max ----- */
   /* Une même mécanique sert les deux écrans ; K décrit le catalogue (identifiants des éléments, libellés, plan lu dans SoftAccounting) */
@@ -21032,7 +21014,7 @@ var EXEC_REC = [
     guModal('Types impactés — ' + nom, f, 520);
   }
   /* ----- Entreprise : exécution. Écritures importées, et prévu / réalisé par rubrique (les rubriques se définissent librement) ----- */
-  var EXE = { ex: '2026', kind: 'liq', upto: 0 };
+  var EXE = { ex: '2026', kind: 'liq', upto: 0, axe: 'bpos', base: 'max', nat: 'charges' };
   var EXE_COMM = "Services communs";
   var EXE_CPT = { '60': ['601', 'Achats de fournitures'], '61': ['611', 'Services extérieurs'], '62': ['622', 'Autres services extérieurs'], '63': ['641', 'Rémunérations du personnel'], '21': ['218', 'Immobilisations corporelles'] };
   var EXE_KIND = { liq: ['Charges réalisées', 'Factures et paie comptabilisées'], pay: ['Paiements comptabilisés', 'Sorties d’argent enregistrées en comptabilité'], eng: ['Engagements', 'Bons de commande et contrats'] };
@@ -21095,36 +21077,45 @@ var EXEC_REC = [
   function exeCum(upto) { var s = 0; for (var i = 0; i < Math.min(upto, 12); i++) s += ROLLW[i]; return s; }
   /* Prévu à date d'un ensemble de lignes budgétaires : les salaires se lissent sur 12 mois, le reste suit le rythme du budget */
   function exePrevu(lines, kind, upto) { return lines.reduce(function (a, l) { return a + (kind === 'eng' ? l.prevu : l.prevu * (l.pers ? upto / 12 : exeCum(upto))); }, 0); }
-  function exeCalc(ex, kind) {
-    var upto = exeUpto(), B = exeBudget(ex), E = exeData(ex, kind).filter(function (x) { return +x.d.slice(5, 7) <= upto; }), ids = TYP.list.map(function (r) { return r.id; }).concat(['AUT']);
-    var rubs = ids.map(function (id) { var bl = B.filter(function (l) { return exeRub(l) === id; }), el = E.filter(function (x) { return exeRub(x) === id; }); return { id: id, nom: exeRubName(id), bl: bl, el: el, an: bl.reduce(function (a, l) { return a + l.prevu; }, 0), pd: exePrevu(bl, kind, upto), re: el.reduce(function (a, x) { return a + x.mt; }, 0) }; });
-    var dirs = cadrDirs().concat(clesOf(ex).pools.length ? [{ nom: EXE_COMM }] : []).map(function (d) { var bl = B.filter(function (l) { return l.dir === d.nom; }), el = E.filter(function (x) { return x.dir === d.nom; }); return { nom: d.nom, bl: bl, el: el, an: bl.reduce(function (a, l) { return a + l.prevu; }, 0), pd: exePrevu(bl, kind, upto), re: el.reduce(function (a, x) { return a + x.mt; }, 0) }; });
-    return { upto: upto, B: B, E: E, rubs: rubs, dirs: dirs };
-  }
   function exeState(pd, re) { if (!pd) return re ? badge('Hors prévision', 'b-info') : badge('Rien de prévu', 'b-neutral'); var t = re / pd; return t > 1.05 ? badge('Au-dessus du prévu', 'b-ko') : (t > 1 ? badge('Légèrement au-dessus', 'b-warn') : badge('Dans le prévu', 'b-ok')); }
+  /* ----- Réalisation : le budget saisi par poste budgétaire, par rubrique ou par service (Budgets annuels) comparé à ce qui est réalisé, payé ou engagé ----- */
+  var EXE_NAT = [['charges', 'Charges'], ['produits', 'Produits']];
+  var EXE_BASE = [['max', 'Budget max'], ['min', 'Budget min']];
+  /* côté produits, le réalisé vient des ventes de la lettre de cadrage : facturées ou encaissées (pas d'engagement) */
+  var EXE_KIND_P = { liq: 'Ventes facturées', pay: 'Ventes encaissées', eng: 'Engagements' };
+  /* parts d'un montant entre des éléments, au prorata de leur budget (à parts égales si aucun n'a de budget) */
+  function bmoWeights(L) { var t = L.reduce(function (a, o) { return a + o.tot; }, 0); return L.map(function (o) { return [o.r.cpt, t ? o.tot / t : 1 / L.length]; }); }
   function exeRender() {
-    guUse(activeCode()); var b = document.getElementById('exe-body'), ex = EXE.ex, kind = EXE.kind; b.innerHTML = ''; var C = exeCalc(ex, kind), upto = C.upto;
+    guUse(activeCode()); var b = document.getElementById('exe-body'), ex = EXE.ex, kind = EXE.kind, K = BMO_K[EXE.axe], nat = EXE.nat, upto = exeUpto(); b.innerHTML = '';
     var bar = cvEl('div'); bar.style.cssText = 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px';
     bar.appendChild(guSel([['2026', 'Exercice 2026'], ['2027', 'Exercice 2027']], ex, function (v) { EXE.ex = v; exeRender(); }, 'Exercice'));
-    bar.appendChild(guSel(Object.keys(EXE_KIND).map(function (k) { return [k, EXE_KIND[k][0]]; }), kind, function (v) { EXE.kind = v; exeRender(); }, 'Données comparées'));
-    bar.appendChild(guSel(PERS_MOIS.map(function (m, i) { return [String(i + 1), 'Jusqu’à fin ' + m]; }), String(upto), function (v) { EXE.upto = +v; exeRender(); }, 'Période'));
-    var br = cvEl("button", "btn", "Gérer les types de charges"); br.type = "button"; br.addEventListener("click", function () { show("typc"); }); bar.appendChild(br); b.appendChild(bar);
-    var T = C.rubs.reduce(function (a, r) { a.an += r.an; a.pd += r.pd; a.re += r.re; return a; }, { an: 0, pd: 0, re: 0 }), ec = T.re - T.pd;
-    if (ex === '2027' || !C.E.length) b.appendChild(enBref('Aucune écriture comptable pour l’exercice ' + ex + ' à cette date : le budget est prêt, le réalisé arrivera avec les imports (Exécution › Charges réalisées).'));
-    else b.appendChild(enBref('Jusqu’à fin ' + PERS_MOIS[upto - 1] + ' ' + ex + ', <b>' + md(T.re) + '</b> ' + (kind === 'eng' ? 'sont engagés' : (kind === 'pay' ? 'ont été payés' : 'ont été réalisés')) + ' pour <b>' + md(T.pd) + '</b> prévus : ' + (ec > 0 ? '<b style="color:#B45309">' + md(ec) + ' de plus</b>' : '<b style="color:#047857">' + md(-ec) + ' de moins</b>') + '. Les types de dépenses ci-dessous se définissent dans les plans d’exploitation ; chaque chiffre s’ouvre sur les écritures importées.'));
-    b.appendChild(dpTiles([['Budget de l’exercice', fmt(T.an) + ' MGA', 'brand'], ['Prévu à date', fmt(T.pd) + ' MGA', 'info'], [EXE_KIND[kind][0], fmt(T.re) + ' MGA', 'ok'], ['Écart', (ec > 0 ? '+' : '') + fmt(ec) + ' MGA', ec > 0 ? 'warn' : 'ok']], { cols: 4 }));
+    bar.appendChild(guSel(Object.keys(BMO_K).map(function (k) { return [k, 'Réalisation sur : ' + BMO_K[k].col]; }), EXE.axe, function (v) { EXE.axe = v; exeRender(); }, 'Réalisation sur'));
+    bar.appendChild(guSel(EXE_BASE, EXE.base, function (v) { EXE.base = v; exeRender(); }, 'Budget max ou budget min'));
+    bar.appendChild(guSel(EXE_NAT, nat, function (v) { EXE.nat = v; exeRender(); }, 'Type'));
+    bar.appendChild(guSel(Object.keys(EXE_KIND).map(function (k) { return [k, nat === 'produits' ? EXE_KIND_P[k] : EXE_KIND[k][0]]; }), kind, function (v) { EXE.kind = v; exeRender(); }, 'Données comparées'));
+    bar.appendChild(guSel(PERS_MOIS.map(function (m, i) { return [String(i + 1), 'Jusqu’à fin ' + m]; }), String(upto), function (v) { EXE.upto = +v; exeRender(); }, 'Période')); b.appendChild(bar);
+    var L = bmoOf(K, ex, EXE.base).filter(function (o) { return o.r.nat === nat; }), E = nat === 'charges' ? exeData(ex, kind).filter(function (x) { return +x.d.slice(5, 7) <= upto; }) : [], R = {}, el = {}, nr = [], rv = revOf(ex), lbl = nat === 'produits' ? EXE_KIND_P[kind] : EXE_KIND[kind][0];
+    L.forEach(function (o) { R[o.r.cpt] = 0; el[o.r.cpt] = []; });
+    /* charges : chaque écriture importée va à son élément ; produits : les ventes à date sont réparties au prorata du budget */
+    E.forEach(function (x) { var s = K.real(x, ex, L).filter(function (z) { return R[z[0]] != null; }); if (!s.length) { nr.push(x); return; } s.forEach(function (z) { R[z[0]] += x.mt * z[1]; el[z[0]].push(x); }); });
+    var vp = nat === 'produits' && rv && kind !== 'eng' ? (kind === 'pay' ? rv.enc : rv.sales).slice(0, upto) : [], sv = vp.reduce(function (a, v) { return a + v; }, 0);
+    if (L.length && sv) bmoWeights(L).forEach(function (w) { R[w[0]] += sv * w[1]; });
+    var T = { an: 0, pd: 0, re: 0 }, pdOf = function (o, n) { return kind === 'eng' ? o.tot : o.m.slice(0, n).reduce(function (a, v) { return a + v; }, 0); };
+    function row(nm, o, subt, lst, title) { var n = cvEl('div'); n.appendChild(cvEl('b', null, nm)); if (subt) n.appendChild(cvEl('div', 'hby', subt)); var dt = cvEl('button', 'btn small', 'Voir les écritures'); dt.type = 'button'; dt.style.minWidth = '150px'; dt.disabled = !lst.length; dt.addEventListener('click', function () { exeDetail(title, lst); }); var tx = cvEl('div'); tx.appendChild(cvEl('div', null, o.pd ? cadrDec(o.re / o.pd * 100) + ' %' : '—')); tx.appendChild(bar2(o.pd ? o.re / o.pd * 100 : 0, o.pd && o.re > o.pd * 1.05)); return [n, o.mn == null ? '—' : fmt(o.mn), o.mx == null ? '—' : fmt(o.mx), fmt(o.an), fmt(Math.round(o.pd)), fmt(Math.round(o.re)), (o.re - o.pd > 0 ? '+' : '') + fmt(Math.round(o.re - o.pd)), tx, exeState(o.pd, o.re), dt]; }
+    var rows = L.map(function (o) { var z = { mn: o.r.bmin, mx: o.r.bmax, an: o.tot, pd: pdOf(o, upto), re: Math.round(R[o.r.cpt]) }; T.an += z.an; T.pd += z.pd; T.re += z.re; return row(o.r.lib, z, K.cle + ' ' + o.r.code, el[o.r.cpt], o.r.lib + ' — ' + ex); });
+    if (nr.length) { var zr = { mn: null, mx: null, an: 0, pd: 0, re: nr.reduce(function (a, x) { return a + x.mt; }, 0) }; T.re += zr.re; rows.push(row('Non rattaché', zr, 'Écritures sans ' + K.nom + ' correspondant' + (K.nom === 'rubrique' ? 'e' : ''), nr, 'Écritures non rattachées — ' + ex)); }
+    var ec = T.re - T.pd; if (rows.length) rows.push([bn('Total'), '', '', bn(fmt(T.an)), bn(fmt(Math.round(T.pd))), bn(fmt(Math.round(T.re))), bn((ec > 0 ? '+' : '') + fmt(Math.round(ec))), '', '', '']);
+    var bs = EXE.base === 'min' ? 'budget min' : 'budget max';
+    if (nat === 'produits' && kind === 'eng') b.appendChild(enBref('Les produits n’ont pas d’engagements : choisissez les ventes facturées ou encaissées.'));
+    else if (ex === '2027' || (!E.length && !sv)) b.appendChild(enBref('Rien n’est encore réalisé pour l’exercice ' + ex + ' à cette date : le budget par ' + K.nom + ' est prêt, le réalisé arrivera avec les imports (Exécution › Charges réalisées).'));
+    else b.appendChild(enBref('Jusqu’à fin ' + PERS_MOIS[upto - 1] + ' ' + ex + ', <b>' + md(T.re) + '</b> de ' + (nat === 'produits' ? 'produits' : 'charges') + ' (' + lbl.toLowerCase() + ') pour <b>' + md(T.pd) + '</b> prévus sur le ' + bs + ' : ' + (ec > 0 ? '<b style="color:' + (nat === 'produits' ? '#047857' : '#B45309') + '">' + md(ec) + ' de plus</b>' : '<b style="color:' + (nat === 'produits' ? '#B45309' : '#047857') + '">' + md(-ec) + ' de moins</b>') + '. Le prévu suit les mois saisis dans Budgets annuels › Budget ' + K.titre + '.'));
+    b.appendChild(dpTiles([['Budget de l’exercice', fmt(T.an) + ' MGA', 'brand', bs], ['Prévu à date', fmt(Math.round(T.pd)) + ' MGA', 'info', kind === 'eng' ? 'tout l’exercice' : 'fin ' + PERS_MOIS[upto - 1]], [lbl, fmt(Math.round(T.re)) + ' MGA', 'ok'], ['Écart', (ec > 0 ? '+' : '') + fmt(Math.round(ec)) + ' MGA', ec > 0 === (nat === 'charges') && ec ? 'warn' : 'ok']], { cols: 4 }));
     function blk(t, node, hint) { var x = cvEl('section', 'co-blk'); x.appendChild(cvEl('div', 'kb-h', t)); if (hint) { var hh = cvEl('div', 'hint', hint); hh.style.marginBottom = '8px'; x.appendChild(hh); } x.appendChild(node); b.appendChild(x); }
-    function row(nm, o, subt, lst, title) { var n = cvEl('div'); n.appendChild(cvEl('b', null, nm)); if (subt) n.appendChild(cvEl('div', 'hby', subt)); var dt = cvEl('button', 'btn small', 'Voir les écritures'); dt.type = 'button'; dt.style.minWidth = '150px'; dt.addEventListener('click', function () { exeDetail(title, lst); }); var tx = cvEl('div'); tx.appendChild(cvEl('div', null, o.pd ? cadrDec(o.re / o.pd * 100) + ' %' : '—')); tx.appendChild(bar2(o.pd ? o.re / o.pd * 100 : 0, o.pd && o.re > o.pd * 1.05)); return [n, fmt(o.an), fmt(Math.round(o.pd)), fmt(o.re), (o.re - o.pd > 0 ? '+' : '') + fmt(Math.round(o.re - o.pd)), tx, exeState(o.pd, o.re), dt]; }
-    var rr = C.rubs.filter(function (r) { return r.id !== 'AUT' || r.re || r.an; }).map(function (r) { var rd = TYP.list.filter(function (z) { return z.id === r.id; })[0]; return row(r.nom, r, rd ? typDesc(rd) : "Ce qui n’entre dans aucun type de charges", r.el, r.nom + ' — ' + ex); });
-    rr.push([bn('Total'), bn(fmt(T.an)), bn(fmt(Math.round(T.pd))), bn(fmt(T.re)), bn((ec > 0 ? '+' : '') + fmt(Math.round(ec))), '', '', '']);
-    var heads = ['', 'Budget de l’exercice (MGA)', 'Prévu à date (MGA)', EXE_KIND[kind][0] + ' (MGA)', 'Écart (MGA)', 'Taux', 'Situation', ''];
-    blk('Prévu et ' + EXE_KIND[kind][0].toLowerCase() + ' par type de dépense', dpMini(['Type de dépense'].concat(heads.slice(1)), rr, [1, 2, 3, 4], ''), 'La masse salariale prévue vient de l’écran Masse salariale ; les autres rubriques, de l’enveloppe de chaque direction. Les rubriques à mots du libellé passent en premier, puis l’ordre de la liste ; une écriture va dans la première qui la reconnaît.');
-    var dr = C.dirs.map(function (d) { return row(d.nom, d, '', d.el, d.nom + ' — ' + ex); }); blk('Par direction', dpMini(['Direction'].concat(heads.slice(1)), dr, [1, 2, 3, 4], ''));
-    exeMatrixBlock(b, ex, kind, C, upto); exeVentesBlock(b, ex, upto);
-    /* cumul mensuel */
-    var cm = [], cp = [], sr = 0, sp = 0; for (var m = 1; m <= upto; m++) { sr += C.E.filter(function (x) { return +x.d.slice(5, 7) === m; }).reduce(function (a, x) { return a + x.mt; }, 0); sp = exePrevu(C.B, kind, m); cm.push(Math.round(sr)); cp.push(Math.round(sp)); }
-    if (C.E.length && upto > 1) { var card = cvEl('div', 'card'); card.style.padding = '14px 16px'; card.appendChild(dpLineChart([{ name: 'Prévu (cumul)', color: DPC.brand, dash: true, data: cp }, { name: EXE_KIND[kind][0] + ' (cumul)', color: DPC.ok, data: cm }], BVMOIS.slice(0, upto))); blk('Cumul depuis janvier', card); }
-    var all = cvEl('div'); var bl = cvEl('button', 'btn', 'Voir toutes les écritures'); bl.type = 'button'; bl.addEventListener('click', function () { exeDetail('Écritures de l’exercice ' + ex, C.E); }); all.appendChild(bl); b.appendChild(all);
+    blk('Réalisation ' + ex + ' ' + K.titre + ' : ' + (nat === 'produits' ? 'produits' : 'charges'), dpMini([K.col, 'Budget min (MGA)', 'Budget max (MGA)', 'Budget retenu (MGA)', 'Prévu à date (MGA)', lbl + ' (MGA)', 'Écart (MGA)', 'Taux', 'Situation', ''], rows, [1, 2, 3, 4, 5, 6], K.vide + ' de ' + (nat === 'produits' ? 'produits' : 'charges') + ' pour cet exercice.'), nat === 'produits' ? 'Les ventes à date sont réparties entre les éléments de produits au prorata de leur budget.' : K.aide);
+    /* cumul mensuel : prévu des mois saisis, réalisé des écritures rattachées */
+    var cm = [], cp = [], sr = 0; for (var m = 1; m <= upto; m++) { sr += nat === 'produits' ? vp[m - 1] || 0 : E.filter(function (x) { return +x.d.slice(5, 7) === m; }).reduce(function (a, x) { return a + x.mt; }, 0); cm.push(Math.round(sr)); cp.push(Math.round(L.reduce(function (a, o) { return a + pdOf(o, m); }, 0))); }
+    if (T.re && upto > 1) { var card = cvEl('div', 'card'); card.style.padding = '14px 16px'; card.appendChild(dpLineChart([{ name: 'Prévu (cumul)', color: DPC.brand, dash: true, data: cp }, { name: lbl + ' (cumul)', color: DPC.ok, data: cm }], BVMOIS.slice(0, upto))); blk('Cumul depuis janvier', card); }
+    if (E.length) { var all = cvEl('div'), bl = cvEl('button', 'btn', 'Voir toutes les écritures'); bl.type = 'button'; bl.addEventListener('click', function () { exeDetail('Écritures de l’exercice ' + ex, E); }); all.appendChild(bl); b.appendChild(all); }
   }
   /* Détail des écritures importées, sous chaque écran d'import de l'Entreprise (Charges réalisées, Paiements, Engagements) */
   var EXD = { ex: '2026', dir: '', rub: '', q: '' };
