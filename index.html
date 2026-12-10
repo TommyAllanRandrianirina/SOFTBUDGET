@@ -502,6 +502,7 @@
   .btn.danger:hover:not(:disabled) { background: #B91C1C; border-color: #B91C1C; }
   .btn.small { min-height: 36px; height: auto; padding: 6px 12px; font-size: 13px; border-radius: 8px; }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .icon-btn:disabled { opacity: .5; cursor: not-allowed; }
   .btn .ico { width: 16px; height: 16px; stroke-width: 2; }
 
   /* ----- Champs (§8.2) ----- */
@@ -2032,6 +2033,8 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
           <button data-go="cles" title="Clés de répartition des charges communes" style="display:none">Clés de répartition</button>
           <button data-go="hypo" title="Hypothèses économiques" style="display:none">Hypothèses économiques</button>
           <button data-go="typc" title="Types de dépenses : responsables, plans, comptes et répartition" style="display:none">Types de dépenses</button>
+          <button data-go="rub" title="Rubriques : comptes généraux, produits et charges, budget min et max" style="display:none">Rubrique</button>
+          <button data-go="serv" title="Services : comptes analytiques, produits et charges, budget min et max" style="display:none">Service</button>
           <button data-go="ccom" title="Charges communes prévues" style="display:none">Charges communes</button>
           <button data-go="envl" title="Enveloppes de dépenses par direction" style="display:none">Enveloppes par direction</button>
           <button data-go="repc" title="Répartition des charges communes entre les directions" style="display:none">Répartition des charges</button>          <button data-go="conso" title="Consolidation des budgets des directions" style="display:none">Consolidation</button>
@@ -5705,9 +5708,23 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
         <div id="hypo-body"></div>
       </section>
 
+      <section class="view" id="v-serv">
+        <div class="head"><div><h1>Services</h1><p>Les services de l’exercice : le compte analytique, son intitulé, s’il porte des produits ou des charges, et la fourchette dans laquelle son budget doit rester.</p></div>
+          <div class="actions"><button class="btn" id="serv-sync">⟳ Synchroniser depuis SoftAccounting</button><button class="btn" id="serv-new">+ Nouveau service</button><button class="btn" id="serv-reopen" hidden>Rouvrir les services</button><button class="btn primary" id="serv-valid">Valider les services</button></div></div>
+        <div class="callout" id="serv-msg" hidden style="margin-bottom:12px"></div>
+        <div id="serv-body"></div>
+      </section>
+
+      <section class="view" id="v-rub">
+        <div class="head"><div><h1>Rubriques</h1><p>Les rubriques du budget de l’exercice : le compte général, son intitulé, s’il s’agit de produits ou de charges, et la fourchette dans laquelle son budget doit rester.</p></div>
+          <div class="actions"><button class="btn" id="rub-sync">⟳ Synchroniser depuis SoftAccounting</button><button class="btn" id="rub-new">+ Nouvelle rubrique</button><button class="btn" id="rub-reopen" hidden>Rouvrir les rubriques</button><button class="btn primary" id="rub-valid">Valider les rubriques</button></div></div>
+        <div class="callout" id="rub-msg" hidden style="margin-bottom:12px"></div>
+        <div id="rub-body"></div>
+      </section>
+
       <section class="view" id="v-typc">
-        <div class="head"><div><h1>Types de dépenses</h1><p>Le catalogue des dépenses d’exploitation : qui tient le plan de chaque type, comment il se calcule, à quels comptes il est rattaché et comment il se répartit entre les directions. Les charges communes sont les types répartis par une clé.</p></div>
-          <div class="actions"><button class="btn primary" id="typc-new">+ Nouveau type de dépense</button></div></div>
+        <div class="head"><div><h1>Postes budgétaires</h1><p>Les postes du budget, produits et charges : qui tient le plan de chaque poste, comment il se calcule, à quels comptes il est rattaché, comment il se répartit entre les directions et dans quelle fourchette son budget doit rester. Les charges communes sont les postes répartis par une clé.</p></div>
+          <div class="actions"><button class="btn primary" id="typc-new">+ Nouveau poste budgétaire</button></div></div>
         <div class="callout" id="typc-msg" hidden style="margin-bottom:12px"></div>
         <div id="typc-body"></div>
       </section>
@@ -6953,7 +6970,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
 
 <script>
 (function () {
-  var views = ['cvu', 'atr', 'bex', 'chn', 'typc', 'exe', 'taux', 'bailleurs', 'list', 'create', 'detail', 'dashboard', 'params', 'struct', 'saisie', 'valid', 'versions', 'real', 'corresp', 'engage', 'dispo', 'alertes', 'synth', 'ecarts', 'compare', 'parcours', 'camp', 'collecte', 'arb', 'ptba', 'revis', 'trev', 'prev', 'rapports', 'exports', 'droits', 'audit', 'taches', 'notifcfg', 'cloture', 'rclot', 'interfaces', 'appr', 'ctrl', 'ctpl', 'bud', 'vcmp', 'pluri', 'cash', 'bkacc', 'bkdec', 'bkrel', 'bkrap', 'bkdvr', 'cadm', 'dpeng', 'dpliq', 'dpord', 'dppay', 'dptab', 'dpclot', 'dprap', 'sx', 'ana', 'rep', 'revpl', 'plana', 'sites', 'usr', 'roles', 'alrt', 'trpos', 'cadint', 'pubcred', 'pubeng', 'publiq', 'pubord', 'pubpay', 'pubtab', 'pubclot', 'ppm', 'pad', 'avini', 'resu', 'avanc', 'inv', 'pdec', 'dfon', 'pubrect', 'pubdot', 'pubpep', 'pubrec', 'regime', 'circuits', 'sources', 'soon', 'envl', 'hypo', 'ccom', 'repc', 'fina', 'etcr', 'etbi', 'etfl', 'etra', 'crea', 'orga', 'cadr', 'perso', 'cles', 'conso', 'scen', 'roll', 'ddir', 'clot'];
+  var views = ['cvu', 'rub', 'serv', 'atr', 'bex', 'chn', 'typc', 'exe', 'taux', 'bailleurs', 'list', 'create', 'detail', 'dashboard', 'params', 'struct', 'saisie', 'valid', 'versions', 'real', 'corresp', 'engage', 'dispo', 'alertes', 'synth', 'ecarts', 'compare', 'parcours', 'camp', 'collecte', 'arb', 'ptba', 'revis', 'trev', 'prev', 'rapports', 'exports', 'droits', 'audit', 'taches', 'notifcfg', 'cloture', 'rclot', 'interfaces', 'appr', 'ctrl', 'ctpl', 'bud', 'vcmp', 'pluri', 'cash', 'bkacc', 'bkdec', 'bkrel', 'bkrap', 'bkdvr', 'cadm', 'dpeng', 'dpliq', 'dpord', 'dppay', 'dptab', 'dpclot', 'dprap', 'sx', 'ana', 'rep', 'revpl', 'plana', 'sites', 'usr', 'roles', 'alrt', 'trpos', 'cadint', 'pubcred', 'pubeng', 'publiq', 'pubord', 'pubpay', 'pubtab', 'pubclot', 'ppm', 'pad', 'avini', 'resu', 'avanc', 'inv', 'pdec', 'dfon', 'pubrect', 'pubdot', 'pubpep', 'pubrec', 'regime', 'circuits', 'sources', 'soon', 'envl', 'hypo', 'ccom', 'repc', 'fina', 'etcr', 'etbi', 'etfl', 'etra', 'crea', 'orga', 'cadr', 'perso', 'cles', 'conso', 'scen', 'roll', 'ddir', 'clot'];
   var titles = {
     list: ['Budgets', 'Paramétrage des budgets'],
     bud: ['Budgets', 'Budgets'],
@@ -7040,7 +7057,9 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
     clot: ['Budgets annuels', 'Report et clôture'],
     envl: ['Cadre de l’entreprise', 'Enveloppes par direction'],
     hypo: ['Cadre de l’entreprise', 'Hypothèses économiques'],
-    typc: ['Cadre de l’entreprise', 'Types de dépenses'],
+    typc: ['Cadre de l’entreprise', 'Postes budgétaires'],
+    rub: ['Cadre de l’entreprise', 'Rubrique'],
+    serv: ['Cadre de l’entreprise', 'Service'],
     chn: ['Analyses', 'Du cadrage à la réalisation'],
     bex: ['Budgets annuels', 'Budget d’exploitation'],
     cvu: ['Cadre de l’entreprise', 'Vue d’ensemble'],
@@ -7080,7 +7099,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
   var homeSvg = '<svg class="ico" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>';
 
   var NAVGROUPS = {
-    'nav-budgets': ['cvu', 'bex', 'list', 'cadr', 'perso', 'cles', 'envl', 'hypo', 'typc', 'ccom', 'repc', 'conso', 'scen', 'clot', 'create', 'bud', 'detail', 'saisie', 'valid', 'camp', 'collecte', 'arb', 'ptba', 'pta', 'ppm', 'pad', 'avini', 'inv', 'pubdot', 'pubpep', 'pubrect', 'revis'],
+    'nav-budgets': ['cvu', 'bex', 'list', 'cadr', 'perso', 'cles', 'envl', 'hypo', 'typc', 'rub', 'serv', 'ccom', 'repc', 'conso', 'scen', 'clot', 'create', 'bud', 'detail', 'saisie', 'valid', 'camp', 'collecte', 'arb', 'ptba', 'pta', 'ppm', 'pad', 'avini', 'inv', 'pubdot', 'pubpep', 'pubrect', 'revis'],
     'nav-suivi': ['appr', 'dprap', 'exe', 'crea', 'real', 'engage', 'decaiss', 'encaiss', 'sxeng', 'sxliq', 'sxpay', 'sxenc', 'sxphy', 'trpos'],
     'nav-cadm': ['dpeng', 'dpliq', 'dpord', 'dppay', 'dptab', 'dpclot', 'dprap', 'cadint', 'pubcred', 'pubeng', 'publiq', 'pubord', 'pubpay', 'pubtab', 'pubclot', 'pubrec'],
     'nav-plan': ['ptba', 'pta', 'ppm', 'ppmk', 'pdec', 'revpl', 'rep', 'fina'],
@@ -7152,6 +7171,8 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
     if (name === 'envl' && typeof envlRender === 'function') envlRender();
     if (name === 'hypo' && typeof hypoRender === 'function') hypoRender();
     if (name === 'typc' && typeof typcRender === 'function') typcRender();
+    if (name === 'rub' && typeof rubRender === 'function') rubRender();
+    if (name === 'serv' && typeof servRender === 'function') servRender();
     if (name === 'chn' && typeof chnRender === 'function') chnRender();
     if (name === 'bex' && typeof bexRender === 'function') bexRender();
     if (name === 'cvu' && typeof cvuRender === 'function') cvuRender();
@@ -15455,7 +15476,7 @@ var EXEC_REC = [
     if (code === 'ent') {
       /* Entreprise : même ossature que le Projet (cadre, élaboration, budgets annuels, exécution, analyses, paramètres) */
       var putE = function (gid, list) { var sub = document.querySelector('#' + gid + ' > .sub'); list.forEach(function (e) { var b = document.querySelector('.sub button[data-go="' + e[0] + '"]'); if (!b) return; sub.appendChild(b); if (e[1]) navSetBtn(b, e[1], e[2]); }); };
-      putE('g-pcadre', [['cvu', 'Vue d’ensemble', 'Les étapes du cadre, à quoi elles servent et où elles en sont'], ['cadr', 'Objectifs de l’exercice', 'Lettre de cadrage : ventes et marge visées'], ['hypo', 'Hypothèses économiques', 'Inflation, salaires, taux de change, délais de paiement'], ['typc', 'Types de dépenses', 'Le catalogue des dépenses : responsable, plan, comptes et répartition (charges communes comprises)'], ['envl', 'Enveloppes par direction', 'Combien chaque direction peut dépenser'], ['list', 'Règles du budget', 'Devise, périodicité, structure et circuit de validation']]);
+      putE('g-pcadre', [['cvu', 'Vue d’ensemble', 'Les étapes du cadre, à quoi elles servent et où elles en sont'], ['typc', 'Postes budgétaires', 'Les postes du budget, produits et charges : responsable, plan, comptes, répartition et fourchette de budget'], ['rub', 'Rubrique', 'Les rubriques de l’exercice : compte général, intitulé, produits ou charges, budget min et max'], ['hypo', 'Hypothèses économiques', 'Inflation, salaires, taux de change, délais de paiement'], ['serv', 'Service', 'Les services de l’exercice : compte analytique, intitulé, produits ou charges, budget min et max'], ['list', 'Règles du budget', 'Devise, périodicité, structure et circuit de validation']]);
       putE('g-budgets', [['camp', 'Campagnes'], ['collecte', 'Collecte'], ['conso', 'Consolidation'], ['arb', 'Validation']]);
       putE('g-plan', [['bex', 'Budget d’exploitation', 'Budget d’exploitation par type de dépense et par direction'], ['perso', 'Plan des salaires', 'Plan de rémunération tenu par les Ressources Humaines'], ['inv', 'Plan d’investissement'], ['fina', 'Financement', 'Emprunts, intérêts et trésorerie de départ'], ['scen', 'Simulations', 'Simulations : scénarios prudent, central et optimiste'], ['revis', 'Révisions'], ['clot', 'Report et clôture', 'Report et clôture de l’exercice']]);
       putE('g-etats', [['etcr', 'Compte de résultat'], ['etbi', 'Bilan'], ['etfl', 'Flux de trésorerie'], ['etra', 'Ratios et rentabilité']]);
@@ -15568,7 +15589,7 @@ var EXEC_REC = [
     if (code !== 'prj') regSetVis('#g-params .sub button[data-go="circuits"]', circ && adv);
     var indB = document.getElementById('cs-ind-add'); if (indB) indB.style.display = code === 'ent' ? 'none' : '';
     /* Entreprise : écrans regroupés sous une autre entrée (onglets) ou intégrés ailleurs */
-    regSetVis('.sub button[data-go="clot"], .sub button[data-go="envl"], .sub button[data-go="hypo"], .sub button[data-go="typc"], .sub button[data-go="cvu"], .sub button[data-go="bex"], .sub button[data-go="exe"], .sub button[data-go="chn"]', code === 'ent'); regSetVis('.sub button[data-go="repc"], .sub button[data-go="cash"], .sub button[data-go="encaiss"]', false); regSetVis('.sub button[data-go="etcr"], .sub button[data-go="etbi"], .sub button[data-go="crea"]', code === 'ent'); regSetVis('.sub button[data-go="fina"], .sub button[data-go="etfl"], .sub button[data-go="etra"]', code === 'ent' && adv);
+    regSetVis('.sub button[data-go="clot"], .sub button[data-go="serv"], .sub button[data-go="hypo"], .sub button[data-go="typc"], .sub button[data-go="rub"], .sub button[data-go="cvu"], .sub button[data-go="bex"], .sub button[data-go="exe"], .sub button[data-go="chn"]', code === 'ent'); regSetVis('.sub button[data-go="repc"], .sub button[data-go="cash"], .sub button[data-go="encaiss"]', false); regSetVis('.sub button[data-go="etcr"], .sub button[data-go="etbi"], .sub button[data-go="crea"]', code === 'ent'); regSetVis('.sub button[data-go="fina"], .sub button[data-go="etfl"], .sub button[data-go="etra"]', code === 'ent' && adv);
     var invLink = document.getElementById('inv-link'); if (invLink && invLink.closest('label')) invLink.closest('label').hidden = code === 'ent';
     if (code === 'ent') { regSetVis('.sub button[data-go="dispo"], .sub button[data-go="prev"], .sub button[data-go="bkdec"], .sub button[data-go="bkdvr"], .sub button[data-go="vcmp"], .sub button[data-go="cadm"], .sub button[data-go="exports"], .sub button[data-go="appr"], .sub button[data-go="trev"], .sub button[data-go="rclot"], .sub button[data-go="params"], .sub button[data-go="droits"], .sub button[data-go="audit"], .sub button[data-go="corresp"], .sub button[data-go="interfaces"], .sub button[data-go="circuits"]', false); regSetVis('.sub button[data-go="conso"]', adv && cfg.mods.elab !== false); regSetVis('.sub button[data-go="bud"]', false); } else { regSetVis('.sub button[data-go="bud"]', true); }
   }
@@ -19872,7 +19893,7 @@ var EXEC_REC = [
     g.forEach(function (e) { var x = document.createElement('button'); x.type = 'button'; x.textContent = e[1]; if (e[0] === name) x.className = 'on'; x.addEventListener('click', function () { show(e[0]); }); bar.appendChild(x); });
     v.insertBefore(bar, v.firstChild);
   }
-  var ENT_CRUMB = { cvu: 1, bex: 1, perso: 1, chn: 1, typc: 1, exe: 1, fina: 1, etcr: 1, etbi: 1, etfl: 1, etra: 1, crea: 1, envl: 1, hypo: 1, ccom: 1, repc: 1, cadr: 1, list: 1, cles: 1, camp: 1, collecte: 1, conso: 1, arb: 1, bud: 1, perso: 1, inv: 1, scen: 1, revis: 1, clot: 1, engage: 1, real: 1, decaiss: 1, encaiss: 1, ddir: 1, ecarts: 1, roll: 1, atr: 1, atrt: 1, cash: 1, pluri: 1, alertes: 1, rapports: 1 };
+  var ENT_CRUMB = { cvu: 1, bex: 1, perso: 1, chn: 1, typc: 1, rub: 1, serv: 1, exe: 1, fina: 1, etcr: 1, etbi: 1, etfl: 1, etra: 1, crea: 1, envl: 1, hypo: 1, ccom: 1, repc: 1, cadr: 1, list: 1, cles: 1, camp: 1, collecte: 1, conso: 1, arb: 1, bud: 1, perso: 1, inv: 1, scen: 1, revis: 1, clot: 1, engage: 1, real: 1, decaiss: 1, encaiss: 1, ddir: 1, ecarts: 1, roll: 1, atr: 1, atrt: 1, cash: 1, pluri: 1, alertes: 1, rapports: 1 };
   function entCrumb(name, t) { var k = MENU_OF[name] || name, b = document.querySelector('.sub button[data-go="' + k + '"]'); if (!ENT_CRUMB[k] || !b) return t; var g = b.closest('.group'), h = g && navHead(g); return h ? [h.textContent.trim(), b.textContent.trim()] : t; }
   /* ----- Entreprise : vocabulaire d'entreprise sur chaque écran ----- */
   var ENT_WORDS = [['PTBA et PTA V1 · PPM et plan de décaissement en vigueur', 'Budget 2026 V1 · révisions en vigueur'], ['Plans de référence', 'Budget de référence'], ['PTBA de référence', 'budget de référence'], ['Budget 2027 — Ministère de l’Éducation', 'Budget 2027 — SoftWell Madagascar'], ['Ministère de l’Éducation', 'SoftWell Madagascar'], ['chaque projet a un responsable', 'chaque investissement a un responsable'], ['un budget ou un projet sur plusieurs', 'un budget ou une direction sur plusieurs'], ['groupe de rôles du projet', 'groupe de rôles'], ['des groupes de rôles du projet', 'des groupes de rôles']];
@@ -19926,7 +19947,7 @@ var EXEC_REC = [
         roles: RIGHTS0.ROLES2, rm: RIGHTS0.RM, users: RIGHTS0.USERS.filter(function (u) { return u.profs.indexOf('Entreprise') >= 0; }), act: RIGHTS0.ACTIONS, adm: 'Administration', cadmap: {}, word: { S: 'Centre', s: 'centre', p: 'centres', all: 'Tous les centres' },
         lv: { 'Administrateur': 4, 'Directeur général': 3, 'DAF': 3, 'Contrôleur de gestion': 3, 'Valideur': 3, 'Contrôleur': 2, 'Comptable': 2, 'Préparateur': 2, 'Auditeur interne': 2, 'Responsable de centre': 1, 'Lecteur': 0 },
         tree: [
-          { key: 'g-pcadre', label: 'Cadre de l’entreprise', kids: [['cvu', 'Vue d’ensemble', 'elab'], ['cadr', 'Objectifs de l’exercice', 'elab'], ['hypo', 'Hypothèses économiques', 'elab'], ['typc', 'Types de dépenses', 'elab'], ['envl', 'Enveloppes par direction', 'elab'], ['list', 'Règles du budget', 'elab']] },
+          { key: 'g-pcadre', label: 'Cadre de l’entreprise', kids: [['cvu', 'Vue d’ensemble', 'elab'], ['typc', 'Postes budgétaires', 'elab'], ['rub', 'Rubrique', 'elab'], ['hypo', 'Hypothèses économiques', 'elab'], ['serv', 'Service', 'elab'], ['list', 'Règles du budget', 'elab']] },
           { key: 'g-atr', label: 'Atterrissage', kids: [['atr', 'Par direction', 'ana'], ['atrt', 'Par type de dépense', 'ana']] },
           { key: 'g-budgets', label: 'Élaboration', kids: [['camp', 'Campagnes', 'elab'], ['collecte', 'Collecte', 'elab'], ['conso', 'Consolidation', 'elab'], ['arb', 'Validation', 'elab']] },
           { key: 'g-plan', label: 'Budgets annuels', kids: [['bex', 'Budget d’exploitation', 'elab'], ['perso', 'Plan des salaires', 'elab'], ['inv', 'Plan d’investissement', 'elab'], ['fina', 'Financement', 'elab'], ['scen', 'Simulations', 'elab'], ['revis', 'Révisions', 'elab'], ['clot', 'Report et clôture', 'elab']] },
@@ -20674,6 +20695,74 @@ var EXEC_REC = [
     if (rows.length) rows.push([bn('Total des ventes'), bn(fmt(cadrTot(c).ca)), bn(fmt(Math.round(tp))), rv ? bn(fmt(tr)) : '—', rv ? bn((tr - tp >= 0 ? '+' : '') + fmt(Math.round(tr - tp))) : '—', '']);
     var x = cvEl('section', 'co-blk'); x.appendChild(cvEl('div', 'kb-h', 'Ventes : objectif et réalisé par ligne d’activité (MGA)')); x.appendChild(dpMini(['Ligne d’activité', 'Ventes visées', 'Prévu à date', 'Facturé à date', 'Écart', 'Taux'], rows, [1, 2, 3, 4], 'Aucune vente visée.')); b.appendChild(x);
   }
+  /* ----- Entreprise : catalogues de l'exercice (rubriques et services) : code, intitulé, produits ou charges, budget min et max ----- */
+  /* Une même mécanique sert les deux écrans ; K décrit le catalogue (identifiants des éléments, libellés, plan lu dans SoftAccounting) */
+  var CAT_ICO = { voir: '<svg class="ico" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>', mod: '<svg class="ico" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg>', sup: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>' };
+  /* Plan de comptes général lu dans SoftAccounting (simulation) : la synchronisation ajoute les comptes absents de l'exercice */
+  var RUB_K = { id: 'rub', nom: 'rubrique', Nom: 'Rubrique', e: 'e', un: 'une', le: 'la rubrique', nouv: 'Nouvelle rubrique', cle: 'Compte général', sa: 'compte', num: true, rx: /^\d{3,10}$/, rxErr: 'Indiquez le compte général : de 3 à 10 chiffres.', ph: ['Ex. 625100', 'Ex. Voyages et déplacements'], skip: ['606100', '626000', '758000'], data: {}, st: {},
+    plan: [['601000', 'Achats de marchandises', 'charges'], ['606100', 'Fournitures non stockables (eau, électricité)', 'charges'], ['613200', 'Locations immobilières', 'charges'], ['616000', 'Primes d’assurance', 'charges'], ['622600', 'Honoraires', 'charges'], ['625100', 'Voyages et déplacements', 'charges'], ['626000', 'Frais postaux et de télécommunications', 'charges'], ['641000', 'Rémunérations du personnel', 'charges'], ['645000', 'Charges de sécurité sociale', 'charges'], ['701000', 'Ventes de produits finis', 'produits'], ['706000', 'Prestations de services', 'produits'], ['758000', 'Produits divers de gestion courante', 'produits']],
+    mm: { '601000': [80000000, 120000000], '613200': [150000000, 180000000], '641000': [2000000000, 2400000000], '701000': [3000000000, 4000000000], '706000': [900000000, 1300000000] } };
+  /* Plan analytique lu dans SoftAccounting (simulation) : un compte analytique par service */
+  var SRV_K = { id: 'serv', nom: 'service', Nom: 'Service', e: '', un: 'un', le: 'le service', nouv: 'Nouveau service', cle: 'Compte analytique', sa: 'compte analytique', num: false, rx: /^[A-Z0-9][A-Z0-9-]{1,11}$/, rxErr: 'Indiquez le compte analytique : de 2 à 12 lettres, chiffres ou tirets.', ph: ['Ex. FIN-210', 'Ex. Comptabilité et trésorerie'], skip: ['FIN-220', 'COM-320', 'IT-430'], data: {}, st: {},
+    plan: [['DG-100', 'Direction générale', 'charges'], ['FIN-210', 'Comptabilité et trésorerie', 'charges'], ['FIN-220', 'Contrôle de gestion', 'charges'], ['COM-310', 'Ventes entreprises', 'produits'], ['COM-320', 'Ventes en ligne', 'produits'], ['COM-330', 'Marketing et communication', 'charges'], ['IT-410', 'Infrastructure et réseaux', 'charges'], ['IT-420', 'Développement applicatif', 'charges'], ['IT-430', 'Services d’intégration', 'produits'], ['RH-510', 'Recrutement et formation', 'charges'], ['RH-520', 'Paie et administration du personnel', 'charges']],
+    mm: { 'DG-100': [380000000, 420000000], 'COM-310': [2500000000, 3200000000], 'IT-410': [600000000, 800000000], 'RH-520': [300000000, 380000000] } };
+  function catSt(K, ex) { return K.st[ex] || 'Brouillon'; }
+  function catBadge(K, ex) { var v = catSt(K, ex) === 'Validé'; return badge(v ? K.Nom + 's validé' + K.e + 's' : 'Brouillon', v ? 'b-ok' : 'b-warn'); }
+  function catOf(K, ex) { if (!K.data[ex]) K.data[ex] = K.plan.filter(function (a) { return K.skip.indexOf(a[0]) < 0; }).map(function (a) { var m = K.mm[a[0]]; return { cpt: a[0], lib: a[1], nat: a[2], bmin: m ? m[0] : null, bmax: m ? m[1] : null }; }); return K.data[ex]; }
+  function catSum(K, ex) { var L = catOf(K, ex), np = L.filter(function (r) { return r.nat === 'produits'; }).length; return pl(L.length, K.nom) + ' · ' + np + ' de produits, ' + (L.length - np) + ' de charges'; }
+  function catSort(L) { L.sort(function (a, b) { return a.cpt < b.cpt ? -1 : 1; }); }
+  function catEl(K, k) { return document.getElementById(K.id + '-' + k); }
+  /* bouton icône d'une ligne : le libellé est porté par aria-label et title */
+  function catIco(k, lbl, fn, off) { var b = cvEl('button', 'icon-btn'); b.type = 'button'; b.innerHTML = CAT_ICO[k]; b.setAttribute('aria-label', lbl); b.title = lbl; b.disabled = !!off; b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); return b; }
+  function rubRender() { catRender(RUB_K); }
+  function servRender() { catRender(SRV_K); }
+  function catRender(K) {
+    if (exListFirst(K.id)) return;
+    guUse(activeCode()); var ex = CADV.ex, lk = catSt(K, ex) === 'Validé', L = catOf(K, ex), b = catEl(K, 'body'); b.innerHTML = '';
+    var nb = catEl(K, 'new'), sb = catEl(K, 'sync'); nb.disabled = sb.disabled = lk; nb.onclick = function () { catForm(K, ex, null, false); }; sb.onclick = function () { catSync(K, ex); };
+    var vb = catEl(K, 'valid'), rb = catEl(K, 'reopen'); vb.hidden = lk; rb.hidden = !lk; vb.onclick = function () { catValid(K, ex); }; rb.onclick = function () { catReopen(K, ex); };
+    var bar = cvEl('div'); bar.style.cssText = 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px'; exHead(bar, K.id, ex); bar.appendChild(catBadge(K, ex)); b.appendChild(bar);
+    var rows = L.map(function (r) {
+      var a = cvEl('div'); a.style.cssText = 'display:flex;gap:4px;justify-content:flex-end';
+      a.appendChild(catIco('voir', 'Consulter ' + r.cpt, function () { catForm(K, ex, r, true); })); a.appendChild(catIco('mod', 'Modifier ' + r.cpt, function () { catForm(K, ex, r, false); }, lk));
+      a.appendChild(catIco('sup', 'Supprimer ' + r.cpt, function () { dirConfirm('Supprimer ' + K.le, 'Supprimer ' + K.le + ' ' + r.cpt + ' « ' + r.lib + ' » de l’exercice ' + ex + ' ?', 'Supprimer', function () { L.splice(L.indexOf(r), 1); auditAdd('Configuration', K.Nom + 's ' + ex, K.Nom + ' supprimé' + K.e + ' : ' + r.cpt + ' ' + r.lib); bkMsg(K.id + '-msg', K.Nom + ' ' + r.cpt + ' supprimé' + K.e + '.', 'ok'); catRender(K); }); }, lk));
+      return [r.cpt, r.lib, badge(r.nat === 'produits' ? 'Produits' : 'Charges', r.nat === 'produits' ? 'b-ok' : 'b-info'), r.bmin == null ? '—' : fmt(r.bmin), r.bmax == null ? '—' : fmt(r.bmax), a];
+    });
+    var x = cvEl('section', 'co-blk'); x.appendChild(dpMini([K.cle, 'Intitulé', 'Type', 'Budget min (MGA)', 'Budget max (MGA)', 'Actions'], rows, [3, 4], 'Aucun' + K.e + ' ' + K.nom + ' : créez-en ' + K.un + ' ou synchronisez depuis SoftAccounting.')); b.appendChild(x);
+  }
+  /* fenêtre de consultation, de création ou de modification d'un élément du catalogue */
+  function catForm(K, ex, r, ro) {
+    var L = catOf(K, ex), f = cvEl('div'), g = cvEl('div', 'fgrid'), mk = function (v, ph) { var i = cvEl('input', 'field'); i.type = 'text'; i.value = v == null ? '' : v; if (ph) i.placeholder = ph; i.disabled = ro; return i; };
+    var cp = mk(r ? r.cpt : '', K.ph[0]), lb = mk(r ? r.lib : '', K.ph[1]), na = guSel(TYP_NAT, r ? r.nat : 'charges', function () {}, 'Type'), bi = mk(r && r.bmin != null ? fmt(r.bmin) : '', 'Facultatif'), bx = mk(r && r.bmax != null ? fmt(r.bmax) : '', 'Facultatif');
+    if (K.num) cp.setAttribute('inputmode', 'numeric'); bi.setAttribute('inputmode', 'numeric'); bx.setAttribute('inputmode', 'numeric'); na.disabled = ro; na.style.width = '100%';
+    g.appendChild(guField(K.cle, cp, true)); g.appendChild(guField('Intitulé', lb, true)); g.appendChild(guField('Type', na)); g.appendChild(cvEl('div')); g.appendChild(guField('Budget min (MGA)', bi)); g.appendChild(guField('Budget max (MGA)', bx)); f.appendChild(g);
+    var err = cvEl('div', 'err'); f.appendChild(err);
+    var ft = cvEl('div', 'form-foot'); ft.style.cssText = 'margin-top:14px;padding-top:12px'; var bc = cvEl('button', 'btn', ro ? 'Fermer' : 'Annuler'); bc.type = 'button'; ft.appendChild(bc); bc.addEventListener('click', guModalClose);
+    if (!ro) { var bo = cvEl('button', 'btn primary', r ? 'Enregistrer' : 'Ajouter'); bo.type = 'button'; ft.appendChild(bo); bo.addEventListener('click', function () {
+      var k = cp.value.replace(/\s/g, '').toUpperCase(), n = lb.value.trim(), vi = bi.value.trim() ? Math.round(cadrNum(bi.value)) : null, vx = bx.value.trim() ? Math.round(cadrNum(bx.value)) : null;
+      if (!K.rx.test(k)) { err.textContent = K.rxErr; return; } if (!n) { err.textContent = 'Indiquez l’intitulé ' + (K.e ? 'de la ' : 'du ') + K.nom + '.'; return; }
+      if (L.some(function (z) { return z !== r && z.cpt === k; })) { err.textContent = 'Le compte ' + k + ' a déjà ' + K.un + ' ' + K.nom + ' pour ' + ex + '.'; return; }
+      if ((vi != null && vi < 0) || (vx != null && vx < 0)) { err.textContent = 'Le budget min et le budget max ne peuvent pas être négatifs.'; return; } if (vi != null && vx != null && vi > vx) { err.textContent = 'Le budget min dépasse le budget max.'; return; }
+      var d = { cpt: k, lib: n, nat: na.value, bmin: vi, bmax: vx }; if (r) Object.assign(r, d); else L.push(d); catSort(L);
+      auditAdd('Configuration', K.Nom + 's ' + ex, K.Nom + (r ? ' modifié' : ' ajouté') + K.e + ' : ' + k + ' ' + n); guModalClose(); bkMsg(K.id + '-msg', K.Nom + ' ' + k + ' enregistré' + K.e + '.', 'ok'); catRender(K); }); }
+    f.appendChild(ft); guModal(ro ? K.Nom + ' ' + r.cpt : (r ? 'Modifier ' + K.le : K.nouv), f, 620);
+  }
+  /* validation : fige le catalogue de l'exercice ; rouvrir le repasse en brouillon */
+  function catValid(K, ex) {
+    var L = catOf(K, ex), sf = L.filter(function (r) { return r.bmin == null || r.bmax == null; }).length, il = K.e ? 'Elles' : 'Ils';
+    if (!L.length) { bkMsg(K.id + '-msg', 'Ajoutez au moins ' + K.un + ' ' + K.nom + ' avant de valider.', 'ko'); return; }
+    dirConfirm('Valider les ' + K.nom + 's ' + ex, 'Valider ' + pl(L.length, K.nom) + ' pour ' + ex + ' ? ' + il + ' ne pourront plus être modifié' + K.e + 's sans rouvrir l’exercice.' + (sf ? ' ' + pl(sf, K.nom) + ' n’' + (sf > 1 ? 'ont' : 'a') + ' pas encore de budget min ou max.' : ''), 'Valider', function () { K.st[ex] = 'Validé'; auditAdd('Validation', K.Nom + 's ' + ex, K.Nom + 's validé' + K.e + 's : ' + pl(L.length, K.nom)); bkMsg(K.id + '-msg', K.Nom + 's ' + ex + ' validé' + K.e + 's.', 'ok'); catRender(K); });
+  }
+  function catReopen(K, ex) { dirConfirm('Rouvrir les ' + K.nom + 's', 'Rouvrir les ' + K.nom + 's ' + ex + ' ? ' + (K.e ? 'Elles' : 'Ils') + ' repassent en brouillon et redeviennent modifiables.', 'Rouvrir', function () { K.st[ex] = 'Brouillon'; auditAdd('Configuration', K.Nom + 's ' + ex, K.Nom + 's rouvert' + K.e + 's'); bkMsg(K.id + '-msg', K.Nom + 's ' + ex + ' rouvert' + K.e + 's.', 'info'); catRender(K); }); }
+  /* synchronisation : les comptes de SoftAccounting absents de l'exercice sont ajoutés (sans fourchette) */
+  function catSync(K, ex) {
+    var L = catOf(K, ex), nw = K.plan.filter(function (a) { return !L.some(function (z) { return z.cpt === a[0]; }); }), f = cvEl('div'), s = nw.length > 1;
+    f.appendChild(enBref('SoftAccounting compte <b>' + pl(K.plan.length, K.sa) + '</b> de produits et de charges. ' + (nw.length ? '<b>' + pl(nw.length, K.sa) + '</b> ' + (s ? 'n’ont' : 'n’a') + ' pas encore de ' + K.nom + ' en ' + ex + ' : ' + (s ? 'ils seront ajoutés' : 'il sera ajouté') + ' sans budget min ni max.' : 'Tou' + (K.e ? 'tes les ' : 's les ') + K.nom + 's de ' + ex + ' sont à jour.')));
+    if (nw.length) f.appendChild(dpMini([K.cle, 'Intitulé', 'Type'], nw.map(function (a) { return [a[0], a[1], a[2] === 'produits' ? 'Produits' : 'Charges']; }), [], ''));
+    var ft = cvEl('div', 'form-foot'); ft.style.cssText = 'margin-top:14px;padding-top:12px'; var bc = cvEl('button', 'btn', 'Annuler'), bo = cvEl('button', 'btn primary', 'Synchroniser'); bc.type = bo.type = 'button'; bo.disabled = !nw.length; ft.appendChild(bc); ft.appendChild(bo); f.appendChild(ft); bc.addEventListener('click', guModalClose);
+    bo.addEventListener('click', function () { nw.forEach(function (a) { L.push({ cpt: a[0], lib: a[1], nat: a[2], bmin: null, bmax: null }); }); catSort(L); auditAdd('Import', K.Nom + 's ' + ex, 'Synchronisation SoftAccounting : ' + pl(nw.length, K.sa) + ' ajouté' + (s ? 's' : '')); guModalClose(); bkMsg(K.id + '-msg', 'Synchronisation SoftAccounting : ' + pl(nw.length, K.nom) + ' ajouté' + K.e + (s ? 's' : '') + '.', 'ok'); catRender(K); });
+    guModal('Synchroniser depuis SoftAccounting', f, 620);
+  }
   /* ----- Entreprise : vue d'ensemble du cadre. Chaque étape dit à quoi elle sert, ce qu'elle alimente et où elle en est ----- */
   function cvuRender() {
     guUse(activeCode()); var ex = CADV.ex, c = cadrOf(ex), b = document.getElementById('cvu-body'); b.innerHTML = '';
@@ -20685,7 +20774,7 @@ var EXEC_REC = [
     var rows = [
       [nm(1, 'Objectifs de l’exercice'), 'Dire ce que l’entreprise vise : ventes par ligne d’activité et marge attendue. Tout le budget se calcule à partir de là.', 'Le résultat visé et les états financiers prévisionnels', st(T.ca > 0 ? 'Définis' : 'À renseigner', T.ca > 0, T.ca > 0 ? 'ventes visées ' + md(T.ca) + ' · marge ' + cadrDec(T.ca ? T.mg / T.ca * 100 : 0) + ' %' : ''), go('Ouvrir les objectifs', 'cadr')],
       [nm(2, 'Hypothèses économiques'), 'Choisir l’inflation, l’évolution des salaires, les taux de change et les délais de paiement des clients et des fournisseurs.', 'L’évolution de chaque type de dépense, la reprise de l’exercice précédent, la trésorerie', st('Retenues', true, 'inflation ' + cadrDec(H.infl) + ' % · salaires ' + cadrDec(H.sal) + ' % · clients à ' + H.dso + ' jours'), go('Ouvrir les hypothèses', 'hypo')],
-      [nm(3, 'Types de dépenses'), 'Lister les dépenses d’exploitation : qui tient leur plan (les Ressources Humaines pour les salaires), comment elles se calculent, leurs comptes comptables et leur répartition entre les directions (charges communes comprises).', 'Le plan des salaires, le budget d’exploitation, le suivi du réalisé', st(noType ? pl(noType, 'ligne') + ' sans type' : 'Tout est classé', !noType, pl(TYP.list.length, 'type') + ' · ' + md(tot) + ' dont ' + md(cc) + ' de charges communes'), go('Ouvrir les types', 'typc')],
+      [nm(3, 'Postes budgétaires'), 'Lister les produits et les charges du budget : qui tient leur plan (les Ressources Humaines pour les salaires), comment elles se calculent, leurs comptes comptables et leur répartition entre les directions (charges communes comprises).', 'Le plan des salaires, le budget d’exploitation, le suivi du réalisé', st(noType ? pl(noType, 'ligne') + ' sans type' : 'Tout est classé', !noType, pl(TYP.list.length, 'type') + ' · ' + md(tot) + ' dont ' + md(cc) + ' de charges communes'), go('Ouvrir les postes', 'typc')],
       [nm(4, 'Enveloppes par direction'), 'Fixer combien chaque direction peut dépenser : c’est le plafond de sa demande pendant la campagne.', 'La campagne budgétaire et la collecte des demandes', st(nEnv === cadrDirs().length ? 'Toutes fixées' : 'À compléter', nEnv === cadrDirs().length, md(T.env) + ' pour ' + pl(cadrDirs().length, 'direction')), go('Ouvrir les enveloppes', 'envl')],
       [nm(5, 'Règles du budget'), 'Régler la devise, la périodicité, la structure du budget et le circuit de validation.', 'Les campagnes et la validation', st('Paramétrées', true, ''), go('Ouvrir les règles', 'list')],
       [nm(6, 'Validation du cadrage'), 'Valider fige les objectifs et les enveloppes : les directions budgètent ensuite dans ces limites.', 'Le budget d’exploitation et les campagnes', st(c.st === 'Validé' ? 'Validé' : 'En brouillon', c.st === 'Validé', c.st === 'Validé' ? '' : 'à valider quand les étapes 1 à 4 sont prêtes'), go(c.st === 'Validé' ? 'Voir le cadrage' : 'Valider le cadrage', 'cadr')]
@@ -20794,6 +20883,9 @@ var EXEC_REC = [
   function typBasesBtn() { var ac = document.querySelector('#v-typc > .head .actions'); if (!ac || ac.querySelector('.typ-bases')) return; var b = cvEl('button', 'btn typ-bases', 'Bases des clés de répartition'); b.type = 'button'; b.title = 'Effectifs, surfaces et pourcentages utilisés pour répartir les charges communes'; b.addEventListener('click', function () { CLESV.ex = CADV.ex; clesBases(clesOf(CADV.ex)); }); ac.insertBefore(b, ac.firstChild); }
   function typRepLabel(t) { return t.repart === 'cle' ? (t.cle === 'effectif' ? 'Pour tous les salariés (selon les effectifs)' : CLES_KEYS[t.cle] || 'Selon une clé') : (t.mode === 'postes' ? 'Directe : selon le centre de chaque poste' : 'Directe : chaque direction budgète ses lignes'); }
   function typRespLabel(t) { return t.resp || 'Chaque direction'; }
+  var TYP_NAT = [['charges', 'Charges'], ['produits', 'Produits']];
+  /* fourchette du budget d'un poste : texte et dépassement éventuel */
+  function typRange(t, v) { if (t.bmin == null && t.bmax == null) return null; return { txt: 'fourchette ' + (t.bmin == null ? '—' : fmt(t.bmin)) + ' à ' + (t.bmax == null ? '—' : fmt(t.bmax)), out: (t.bmin != null && v < t.bmin) || (t.bmax != null && v > t.bmax) }; }
   function typcRender() {
     if (exListFirst('typc')) return;
     guUse(activeCode()); cadRepBtn('typc'); typBasesBtn(); var ex = CADV.ex, c = cadrOf(ex), lk = c.st === 'Validé', prev = String(+ex - 1), b = document.getElementById('typc-body'); b.innerHTML = '';
@@ -20802,14 +20894,14 @@ var EXEC_REC = [
     var B = exeBudget(ex), un = B.filter(function (l) { return typOf(l) === 'AUT'; }).reduce(function (a, l) { return a + l.prevu; }, 0), tot = 0, totp = 0;
     var rows = TYP.list.map(function (t) {
       var v = typBudget(ex, t.id), vp = CADR[prev] ? typBudget(prev, t.id) : null, e = typEff(t, ex); tot += v; totp += vp || 0;
-      var nm = cvEl('div'); nm.appendChild(cvEl('b', null, t.nom)); nm.appendChild(cvEl('div', 'hby', typDesc(t)));
+      var nm = cvEl('div'); nm.appendChild(cvEl('b', null, t.nom)); nm.appendChild(cvEl('div', 'hby', (t.nat === 'produits' ? 'Produits' : 'Charges') + ' · ' + typDesc(t)));
       var rp = cvEl('div'); rp.appendChild(cvEl('b', null, typRespLabel(t))); rp.appendChild(cvEl('div', 'hby', TYP_MODE[t.mode]));
-      var pl0 = cvEl('button', 'btn small', t.mode === 'postes' ? 'Ouvrir le plan des salaires' : (t.mode === 'montant' ? 'Saisir le montant' : 'Voir dans le budget')); pl0.type = 'button'; pl0.style.cssText = 'margin-top:6px;min-width:176px'; pl0.addEventListener('click', function () { if (t.mode === 'postes') { PERSV.ex = ex; show('perso'); EXOPEN.perso = true; persRender(); } else if (t.mode === 'montant') typForm(t); else { CADV.ex = ex; show('bex'); EXOPEN.bex = true; bexRender(); } }); rp.appendChild(pl0);
+      var pl0 = cvEl('button', 'btn small', t.mode === 'postes' ? 'Ouvrir le plan des salaires' : 'Voir dans le budget'); pl0.type = 'button'; pl0.style.cssText = 'margin-top:6px;min-width:176px'; pl0.addEventListener('click', function () { if (t.mode === 'postes') { PERSV.ex = ex; show('perso'); EXOPEN.perso = true; persRender(); } else { CADV.ex = ex; show('bex'); EXOPEN.bex = true; bexRender(); } }); rp.appendChild(pl0);
       var rd = cvEl('div'); rd.appendChild(cvEl('div', null, typRepLabel(t)));
       if (t.repart === 'cle') { var pool = clesOf(ex).pools.filter(function (q) { return q.type === t.id; })[0]; if (pool) { var bs = cvEl('button', 'btn small', 'Voir la répartition'); bs.type = 'button'; bs.style.cssText = 'margin-top:6px;min-width:150px'; bs.addEventListener('click', function () { CLESV.ex = ex; clesPoolSplit(pool); }); rd.appendChild(bs); } }
       var a = cvEl('div'); a.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap'; var bm = cvEl('button', 'btn small', 'Modifier'), bd = cvEl('button', 'btn small gu-del', 'Supprimer'); bm.type = bd.type = 'button'; bm.style.minWidth = bd.style.minWidth = '96px'; bm.addEventListener('click', function () { typForm(t); });
-      bd.addEventListener('click', function () { dirConfirm('Supprimer le type de dépense', 'Supprimer « ' + t.nom + ' » ? Ses lignes et écritures passent dans « Non classé » tant qu’un autre type ne les reconnaît pas.', 'Supprimer', function () { TYP.list.splice(TYP.list.indexOf(t), 1); auditAdd('Configuration', 'Plans d’exploitation', 'Type supprimé : ' + t.nom); typcRender(); }); });
-      a.appendChild(bm); a.appendChild(bd); var bud = cvEl('div'); bud.appendChild(cvEl('div', null, fmt(v))); bud.appendChild(cvEl('div', 'hby', (t.hyp ? typHypLabel(t.hyp) + ' ' + (e >= 0 ? '+' : '') + cadrDec(e) + ' % · ' : '') + (vp ? (v >= vp ? '+' : '') + cadrDec((v - vp) / vp * 100) + ' % sur ' + prev : (t.mode === 'postes' ? 'calculé par les postes' : t.repart === 'cle' ? 'montant global' : 'lignes des directions'))));
+      bd.addEventListener('click', function () { dirConfirm('Supprimer le poste budgétaire', 'Supprimer « ' + t.nom + ' » ? Ses lignes et écritures passent dans « Non classé » tant qu’un autre poste ne les reconnaît pas.', 'Supprimer', function () { TYP.list.splice(TYP.list.indexOf(t), 1); auditAdd('Configuration', 'Plans d’exploitation', 'Type supprimé : ' + t.nom); typcRender(); }); });
+      a.appendChild(bm); a.appendChild(bd); var bud = cvEl('div'); bud.appendChild(cvEl('div', null, fmt(v))); bud.appendChild(cvEl('div', 'hby', (t.hyp ? typHypLabel(t.hyp) + ' ' + (e >= 0 ? '+' : '') + cadrDec(e) + ' % · ' : '') + (vp ? (v >= vp ? '+' : '') + cadrDec((v - vp) / vp * 100) + ' % sur ' + prev : (t.mode === 'postes' ? 'calculé par les postes' : t.repart === 'cle' ? 'montant global' : 'lignes des directions')))); var rg = typRange(t, v); if (rg) { var rh = cvEl('div', 'hby', rg.txt + (rg.out ? ' · hors fourchette' : '')); if (rg.out) rh.style.color = '#B45309'; bud.appendChild(rh); }
       return [nm, rp, rd, vp == null ? '—' : fmt(vp), bud, a];
     });
     if (un) { tot += un; rows.push([bn('Non classé'), '', '', '', fmt(un), '']); }
@@ -20818,31 +20910,29 @@ var EXEC_REC = [
     b.appendChild(enBref('Le budget d’exploitation de ' + ex + ' compte <b>' + pl(TYP.list.length, 'type') + '</b> de dépenses pour <b>' + md(tot) + '</b>' + (CADR[prev] ? ' (' + md(totp) + ' en ' + prev + ')' : '') + '. ' + (Math.abs(gap) < 1000 ? '<b style="color:#047857">Il correspond aux enveloppes des directions et aux charges réparties.</b>' : '<b style="color:#B45309">Écart de ' + md(Math.abs(gap)) + ' avec les enveloppes des directions et les charges réparties (' + md(env) + ').</b>')));
     var x = cvEl('section', 'co-blk'); x.appendChild(cvEl('div', 'kb-h', 'Plans d’exploitation : un plan par type de dépense'));
     var hint = cvEl('div', 'hint', 'Chaque type dit quel service tient son plan (les salaires : les Ressources Humaines), comment il se calcule (postes, lignes des directions ou montant global), à quels comptes comptables et codes analytiques il est rattaché, et comment il se répartit (directement, ou pour tous les salariés, la surface…).'); hint.style.marginBottom = '8px'; x.appendChild(hint);
-    x.appendChild(dpMini(['Type de dépense', 'Responsable et plan', 'Répartition', 'Budget ' + prev + ' (MGA)', 'Budget ' + ex + ' (MGA)', ''], rows, [3, 4], 'Aucun type : créez « Salaires », « Loyer »…')); b.appendChild(x);
+    x.appendChild(dpMini(['Poste budgétaire', 'Responsable et plan', 'Répartition', 'Budget ' + prev + ' (MGA)', 'Budget ' + ex + ' (MGA)', ''], rows, [3, 4], 'Aucun poste : créez « Ventes », « Salaires », « Loyer »…')); b.appendChild(x);
   }
   var TYP_REP = [['directe', 'Directe (chaque direction)'], ['cle:effectif', 'Pour tous les salariés (effectifs)'], ['cle:surface', 'Selon la surface occupée'], ['cle:egal', 'Parts égales'], ['cle:manuel', 'Pourcentages fixés']];
   function typForm(t, opt) {
-    opt = opt || {}; var f = cvEl('div'), g = cvEl('div', 'fgrid'), mk = function (v, ph) { var i = cvEl('input', 'field'); i.type = 'text'; i.value = v == null ? '' : v; if (ph) i.placeholder = ph; return i; }, sel = function (list, cur) { var s = cvEl('select', 'field'); list.forEach(function (o) { var p = cvEl('option', null, o[1]); p.value = o[0]; s.appendChild(p); }); s.value = cur; return s; }, ex = CADV.ex, c = cadrOf(ex), lk = c.st === 'Validé';
+    opt = opt || {}; var f = cvEl('div'), g = cvEl('div', 'fgrid'), mk = function (v, ph) { var i = cvEl('input', 'field'); i.type = 'text'; i.value = v == null ? '' : v; if (ph) i.placeholder = ph; return i; }, sel = function (list, cur) { var s = cvEl('select', 'field'); list.forEach(function (o) { var p = cvEl('option', null, o[1]); p.value = o[0]; s.appendChild(p); }); s.value = cur; return s; }, ex = CADV.ex;
     var preset = opt.preset === 'cle', cur0 = t ? (t.repart === 'cle' ? 'cle:' + (t.cle || 'effectif') : 'directe') : (preset ? 'cle:effectif' : 'directe');
-    var nm = mk(t ? t.nom : '', 'Ex. Déplacements et missions'), rs = sel([['', 'Chaque direction']].concat(cadrDirs().map(function (d) { return [d.nom, d.nom]; })), t ? t.resp || '' : ''), md0 = sel(Object.keys(TYP_MODE).map(function (k) { return [k, TYP_MODE[k]]; }), t ? t.mode : (preset ? 'montant' : 'lignes')), rp = sel(TYP_REP, cur0), hy = sel(TYP_HYP, t ? t.hyp || '' : 'infl');
-    var co = mk(t ? t.comptes : '', 'Ex. 641, 645'), an = mk(t ? t.ana : '', 'Ex. 1.1, *.0 ou CC-8'), pa = mk(t ? cadrDec(t.part == null ? 100 : t.part) : '100'), am = mk(t && t.repart === 'cle' && c.typ && c.typ[t.id] != null ? fmt(c.typ[t.id]) : ''), mo = mk(t ? t.mots : '', 'Ex. mission, déplacement'); pa.setAttribute('inputmode', 'decimal'); am.setAttribute('inputmode', 'numeric');
-    var d1 = guField('Nom du type de dépense', nm, true); d1.className = 'full'; g.appendChild(d1); g.appendChild(guField('Responsable du plan', rs)); g.appendChild(guField('Plan', md0, true)); g.appendChild(guField('Répartition', rp, true)); g.appendChild(guField('Hypothèse qui l’impacte', hy)); g.appendChild(guField('Comptes comptables', co)); g.appendChild(guField('Codes analytiques', an)); g.appendChild(guField('Part sensible (%)', pa)); g.appendChild(guField('Montant ' + ex + ' (MGA)', am)); var d2 = guField('Mots du libellé (facultatif)', mo); d2.className = 'full'; g.appendChild(d2); f.appendChild(g);
-    function sync() { var cle = rp.value !== 'directe'; if (cle) md0.value = 'montant'; else if (md0.value === 'montant') md0.value = 'lignes'; am.disabled = !(md0.value === 'montant') || lk; } rp.addEventListener('change', sync); md0.addEventListener('change', function () { if (md0.value === 'montant' && rp.value === 'directe') rp.value = 'cle:effectif'; sync(); }); sync();
+    var nm = mk(t ? t.nom : '', 'Ex. Déplacements et missions'), na = sel(TYP_NAT, t ? t.nat || 'charges' : 'charges'), rs = sel([['', 'Chaque direction']].concat(cadrDirs().map(function (d) { return [d.nom, d.nom]; })), t ? t.resp || '' : ''), md0 = sel(Object.keys(TYP_MODE).map(function (k) { return [k, TYP_MODE[k]]; }), t ? t.mode : (preset ? 'montant' : 'lignes')), rp = sel(TYP_REP, cur0), hy = sel(TYP_HYP, t ? t.hyp || '' : 'infl');
+    var co = mk(t ? t.comptes : '', 'Ex. 641, 645'), an = mk(t ? t.ana : '', 'Ex. 1.1, *.0 ou CC-8'), bi = mk(t && t.bmin != null ? fmt(t.bmin) : '', 'Facultatif'), bx = mk(t && t.bmax != null ? fmt(t.bmax) : '', 'Facultatif'), mo = mk(t ? t.mots : '', 'Ex. mission, déplacement'); bi.setAttribute('inputmode', 'numeric'); bx.setAttribute('inputmode', 'numeric');
+    var d1 = guField('Nom du poste budgétaire', nm, true); d1.className = 'full'; g.appendChild(d1); g.appendChild(guField('Type', na, true)); g.appendChild(guField('Responsable du plan', rs)); g.appendChild(guField('Plan', md0, true)); g.appendChild(guField('Répartition', rp, true)); g.appendChild(guField('Hypothèse qui l’impacte', hy)); g.appendChild(guField('Comptes comptables', co)); var d4 = guField('Codes analytiques', an); d4.className = 'full'; g.appendChild(d4); g.appendChild(guField('Budget min (MGA)', bi)); g.appendChild(guField('Budget max (MGA)', bx)); var d2 = guField('Mots du libellé (facultatif)', mo); d2.className = 'full'; g.appendChild(d2); f.appendChild(g);
+    function sync() { var cle = rp.value !== 'directe'; if (cle) md0.value = 'montant'; else if (md0.value === 'montant') md0.value = 'lignes'; } rp.addEventListener('change', sync); md0.addEventListener('change', function () { if (md0.value === 'montant' && rp.value === 'directe') rp.value = 'cle:effectif'; sync(); }); sync();
     var pv = cvEl('div', 'hint'); pv.style.margin = '10px 0'; f.appendChild(pv); var err = cvEl('div', 'err'); f.appendChild(err);
-    function cur() { return { id: t ? t.id : 'TMP', nom: nm.value || 'Nouveau', comptes: co.value, ana: an.value, mots: mo.value, hyp: hy.value, part: cadrNum(pa.value), mode: md0.value, repart: rp.value === 'directe' ? 'directe' : 'cle', cle: rp.value === 'directe' ? '' : rp.value.slice(4), resp: rs.value }; }
-    function prev() { var o = cur(); if (!typSpec(o)) { pv.textContent = 'Indiquez au moins un compte, un code analytique ou un mot du libellé.'; return; } var l = TYP.list.map(function (z) { return z === t ? o : z; }); if (!t) l = l.concat([o]); var nb = exeBudget(ex).filter(function (z) { return typOf(z, l) === o.id; }), ne = exeData('2026', 'liq').filter(function (z) { return typOf(z, l) === o.id; }); pv.textContent = 'Ce type reconnaîtrait ' + pl(nb.length, 'ligne') + ' du budget (' + md(nb.reduce(function (a, z) { return a + z.prevu; }, 0)) + ') et ' + pl(ne.length, 'écriture') + ' de 2026 (' + md(ne.reduce(function (a, z) { return a + z.mt; }, 0)) + ').'; }
+    function cur() { return { id: t ? t.id : 'TMP', nom: nm.value || 'Nouveau', comptes: co.value, ana: an.value, mots: mo.value, hyp: hy.value, nat: na.value, mode: md0.value, repart: rp.value === 'directe' ? 'directe' : 'cle', cle: rp.value === 'directe' ? '' : rp.value.slice(4), resp: rs.value }; }
+    function prev() { var o = cur(); if (!typSpec(o)) { pv.textContent = 'Indiquez au moins un compte, un code analytique ou un mot du libellé.'; return; } var l = TYP.list.map(function (z) { return z === t ? o : z; }); if (!t) l = l.concat([o]); var nb = exeBudget(ex).filter(function (z) { return typOf(z, l) === o.id; }), ne = exeData('2026', 'liq').filter(function (z) { return typOf(z, l) === o.id; }); pv.textContent = 'Ce poste reconnaîtrait ' + pl(nb.length, 'ligne') + ' du budget (' + md(nb.reduce(function (a, z) { return a + z.prevu; }, 0)) + ') et ' + pl(ne.length, 'écriture') + ' de 2026 (' + md(ne.reduce(function (a, z) { return a + z.mt; }, 0)) + ').'; }
     [nm, co, an, mo].forEach(function (i) { i.addEventListener('input', prev); }); prev();
     var ft = cvEl('div', 'form-foot'); ft.style.cssText = 'margin-top:14px;padding-top:12px'; var bc = cvEl('button', 'btn', 'Annuler'), bo = cvEl('button', 'btn primary', t ? 'Enregistrer' : 'Ajouter'); bc.type = bo.type = 'button'; ft.appendChild(bc); ft.appendChild(bo); f.appendChild(ft); bc.addEventListener('click', guModalClose);
     bo.addEventListener('click', function () {
-      var o = cur(), n = o.nom.trim(), v = Math.round(cadrNum(am.value)); if (n.length < 3) { err.textContent = 'Indiquez le nom du type de dépense.'; return; }
+      var o = cur(), n = o.nom.trim(), vi = bi.value.trim() ? Math.round(cadrNum(bi.value)) : null, vx = bx.value.trim() ? Math.round(cadrNum(bx.value)) : null; if (n.length < 3) { err.textContent = 'Indiquez le nom du poste budgétaire.'; return; }
       if (o.repart === 'cle' && !typTok(o.ana).length) o.ana = 'CC-' + (t ? t.id.slice(1) : String(TYP.seq + 1)); if (!typSpec(o)) { err.textContent = 'Indiquez au moins un compte comptable, un code analytique ou un mot du libellé.'; return; }
-      if (TYP.list.some(function (z) { return z !== t && z.nom.toLowerCase() === n.toLowerCase(); })) { err.textContent = 'Un type porte déjà ce nom.'; return; } if (o.part < 0 || o.part > 100) { err.textContent = 'La part sensible est un pourcentage entre 0 et 100.'; return; }
+      if (TYP.list.some(function (z) { return z !== t && z.nom.toLowerCase() === n.toLowerCase(); })) { err.textContent = 'Un poste porte déjà ce nom.'; return; } if ((vi != null && vi < 0) || (vx != null && vx < 0)) { err.textContent = 'Le budget min et le budget max ne peuvent pas être négatifs.'; return; } if (vi != null && vx != null && vi > vx) { err.textContent = 'Le budget min dépasse le budget max.'; return; }
       if (o.mode === 'postes' && TYP.list.some(function (z) { return z !== t && z.mode === "postes"; })) { err.textContent = 'Un seul type peut être alimenté par le plan de rémunération.'; return; } if (o.mode === 'montant' && o.repart !== 'cle') { err.textContent = 'Un montant global se répartit selon une clé.'; return; }
-      if (o.mode === 'montant' && !lk && v < 0) { err.textContent = 'Le montant ne peut pas être négatif.'; return; }
-      var d = { nom: n, comptes: o.comptes.trim(), ana: o.ana.trim(), mots: o.mots.trim(), hyp: o.hyp, part: o.part, mode: o.mode, repart: o.repart, cle: o.cle, resp: o.resp }; var tt = t; if (t) Object.assign(t, d); else { tt = Object.assign({ id: 'T' + (++TYP.seq) }, d); TYP.list.push(tt); }
-      if (o.mode === 'montant' && !lk) { c.typ = c.typ || {}; c.typ[tt.id] = v; }
-      auditAdd('Configuration', 'Plans d’exploitation', (t ? 'Type modifié : ' : 'Type ajouté : ') + n); guModalClose(); if (opt.cb) opt.cb(); else typcRender(); });
-    guModal(t ? 'Modifier le type de dépense' : 'Nouveau type de dépense', f, 700);
+      var d = { nom: n, nat: o.nat, comptes: o.comptes.trim(), ana: o.ana.trim(), mots: o.mots.trim(), hyp: o.hyp, mode: o.mode, repart: o.repart, cle: o.cle, resp: o.resp, bmin: vi, bmax: vx }; var tt = t; if (t) Object.assign(t, d); else { tt = Object.assign({ id: 'T' + (++TYP.seq) }, d); TYP.list.push(tt); }
+      auditAdd('Configuration', 'Plans d’exploitation', (t ? 'Poste modifié : ' : 'Poste ajouté : ') + n); guModalClose(); if (opt.cb) opt.cb(); else typcRender(); });
+    guModal(t ? 'Modifier le poste budgétaire' : 'Nouveau poste budgétaire', f, 700);
   }
   /* dans l'écran des hypothèses : quelles charges chaque hypothèse impacte, et de combien */
   function typHypBlock(b, ex, lk) {
@@ -21007,7 +21097,9 @@ var EXEC_REC = [
     function reg(name, view, body, msg, again, stat, sum, set, col) { EXLIST[name] = { view: view, body: body, msg: msg, again: again, stat: stat, sum: sum, set: set || setC, col: col }; }
     reg('cadr', 'cadr', 'cadr-body', 'cadr-msg', cadrRender, cs, function (ex) { var T = cadrTot(cadrOf(ex)); return T.ca ? 'Ventes visées ' + md(T.ca) + ' · marge ' + md(T.mg) + ' · dépenses ' + md(T.env) : 'Pas encore renseigné'; });
     reg('hypo', 'hypo', 'hypo-body', 'hypo-msg', hypoRender, cs, function (ex) { var H = hyOf(cadrOf(ex)); return 'Inflation ' + cadrDec(H.infl) + ' % · clients à ' + H.dso + ' jours · fournisseurs à ' + H.dpo + ' jours · TVA ' + cadrDec(H.tva) + ' %'; });
-    reg('typc', 'typc', 'typc-body', 'typc-msg', typcRender, cs, function (ex) { var t = 0; TYP.list.forEach(function (z) { t += typBudget(ex, z.id); }); return pl(TYP.list.length, 'type') + ' de charges · budget ' + md(t) + ' · ' + TYP.list.filter(function (z) { return z.hyp; }).length + ' relié' + (TYP.list.filter(function (z) { return z.hyp; }).length > 1 ? 's' : '') + ' à une hypothèse'; });
+    reg('typc', 'typc', 'typc-body', 'typc-msg', typcRender, cs, function (ex) { var t = 0; TYP.list.forEach(function (z) { t += typBudget(ex, z.id); }); return pl(TYP.list.length, 'poste') + ' budgétaire' + (TYP.list.length > 1 ? 's' : '') + ' · budget ' + md(t) + ' · ' + TYP.list.filter(function (z) { return z.hyp; }).length + ' relié' + (TYP.list.filter(function (z) { return z.hyp; }).length > 1 ? 's' : '') + ' à une hypothèse'; });
+    reg('rub', 'rub', 'rub-body', 'rub-msg', rubRender, function (ex) { return catBadge(RUB_K, ex); }, function (ex) { return catSum(RUB_K, ex); });
+    reg('serv', 'serv', 'serv-body', 'serv-msg', servRender, function (ex) { return catBadge(SRV_K, ex); }, function (ex) { return catSum(SRV_K, ex); });
     reg('bex', 'bex', 'bex-body', 'bex-msg', bexRender, cs, function (ex) { var X = bexMatrix(ex), t = 0; X.ids.forEach(function (id) { X.dirs.forEach(function (d) { t += X.M[id][d.nom]; }); }); return 'Dépenses d’exploitation ' + md(t) + ' · ventes visées ' + md(cadrTot(cadrOf(ex)).ca); });
     reg('ccom', 'ccom', 'ccom-body', 'ccom-msg', ccomRender, cs, function (ex) { var cl = clesOf(ex), t = 0; cl.pools.forEach(function (p) { t += p.mt; }); return pl(cl.pools.length, 'charge commune') + ' · ' + md(t) + ' au total'; });
     reg('envl', 'envl', 'envl-body', 'envl-msg', envlRender, cs, function (ex) { var T = cadrTot(cadrOf(ex)); return T.env ? md(T.env) + ' d’enveloppes pour ' + pl(cadrDirs().length, 'direction') : 'Pas encore renseigné'; });
