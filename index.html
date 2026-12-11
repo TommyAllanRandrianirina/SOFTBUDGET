@@ -21175,6 +21175,21 @@ var EXEC_REC = [
   /* Une rubrique regroupe ce qui a une des natures indiquées, et, si des mots sont indiqués, dont le libellé contient l'un d'eux */
   function exeRub(x) { return typOf(x); }
   function exeRubName(id) { var r = TYP.list.filter(function (x) { return x.id === id; })[0]; return r ? r.nom : "Autres (non classé)"; }
+  /* rubrique (brub) ou services (bsrv) d'une écriture, rattachés comme dans Réalisation (base : budget max) : la rubrique dont le compte général commence par le compte de l'écriture, les services de charges de sa direction au prorata de leur budget */
+  function exeAxeOf(k, x) {
+    var ex = x.d.slice(0, 4), K = BMO_K[k], L = bmoOf(K, ex, 'max').filter(function (o) { return o.r.nat === 'charges'; }), nm = {};
+    L.forEach(function (o) { nm[o.r.cpt] = o.r.lib; });
+    return K.real(x, ex, L).filter(function (z) { return z[1] > 0; }).map(function (z) { return { cpt: z[0], lib: nm[z[0]], p: z[1] }; });
+  }
+  /* cellule rubrique ou service : l'intitulé et son compte ; une écriture partagée montre le service choisi (one) et sa part, sinon le nombre de services (détail au survol) */
+  function exeAxeCell(A, one) {
+    var c = cvEl('div'), pc = function (z) { return Math.round(z.p * 100) + ' %'; }; if (!A.length) { c.textContent = '—'; return c; }
+    if (A.length === 1) { c.appendChild(cvEl('div', null, A[0].lib)); c.appendChild(cvEl('div', 'hby', A[0].cpt)); return c; }
+    c.title = A.map(function (z) { return z.cpt + ' ' + z.lib + ' : ' + pc(z); }).join('\n');
+    if (one) { c.appendChild(cvEl('div', null, one.lib)); c.appendChild(cvEl('div', 'hby', one.cpt + ' · ' + pc(one) + ' de l’écriture')); return c; }
+    c.appendChild(cvEl('div', null, 'Partagée entre ' + A.length + ' services')); c.appendChild(cvEl('div', 'hby', A.map(function (z) { return z.cpt; }).join(', ')));
+    return c;
+  }
   function exeIsPers(l) { return l.nat === '63' && /\.0$/.test(l.c); }
   /* Budget de l'exercice, ligne par ligne : la ligne de salaires vient de la masse salariale, le reste de l'enveloppe de la direction */
   function exeBudget(ex) {
@@ -21216,9 +21231,15 @@ var EXEC_REC = [
     return out;
   }
   function exeTable(list) {
-    var rows = list.map(function (x) { var l = cvEl('div'); l.appendChild(cvEl('div', null, x.lc + ' — ' + x.ll)); l.appendChild(cvEl('div', 'hby', x.dir)); return [isoToFr(x.d), x.pc, x.cpt + ' ' + x.cptl, x.lib + ' · ' + x.tiers, l, exeRubName(exeRub(x)), fmt(x.mt)]; });
-    if (rows.length) rows.push([bn('Total'), '', '', '', '', '', bn(fmt(list.reduce(function (a, x) { return a + x.mt; }, 0)))]);
-    return dpMini(['Date', 'Pièce', 'Compte', 'Libellé et tiers', 'Ligne du budget', 'Rubrique', 'Montant (MGA)'], rows, [6], 'Aucune écriture pour ces critères.');
+    var mt = function (x) { return x.part != null ? x.part : x.mt; };
+    var rows = list.map(function (x) {
+      var l = cvEl('div'); l.appendChild(cvEl('div', null, x.lc + ' — ' + x.ll)); l.appendChild(cvEl('div', 'hby', x.dir));
+      var m = cvEl('div'); m.appendChild(cvEl('div', null, fmt(mt(x)))); if (x.part != null) m.appendChild(cvEl('div', 'hby', 'sur ' + fmt(x.mt)));
+      var d = cvEl('div'); d.appendChild(cvEl('div', null, isoToFr(x.d))); d.appendChild(cvEl('div', 'hby', x.pc));
+      return [d, x.cpt + ' ' + x.cptl, x.lib + ' · ' + x.tiers, l, exeRubName(exeRub(x)), exeAxeCell(exeAxeOf('brub', x)), exeAxeCell(exeAxeOf('bsrv', x), x.srv1), m];
+    });
+    if (rows.length) rows.push([bn('Total'), '', '', '', '', '', '', bn(fmt(list.reduce(function (a, x) { return a + mt(x); }, 0)))]);
+    return dpMini(['Date et pièce', 'Compte', 'Libellé et tiers', 'Ligne du budget', 'Poste budgétaire', 'Rubrique', 'Service', 'Montant (MGA)'], rows, [7], 'Aucune écriture pour ces critères.');
   }
   function exeDetail(title, list) {
     var w = cvEl('div'); w.appendChild(enBref('<b>' + pl(list.length, 'écriture') + '</b> pour un total de <b>' + md(list.reduce(function (a, x) { return a + x.mt; }, 0)) + '</b>, importées de la comptabilité.'));
@@ -21249,8 +21270,8 @@ var EXEC_REC = [
     return bar;
   }
   /* recherche libre : libellé, compte ou type de chaque ligne de l'état (S.q), le curseur reste dans le champ après le rendu */
-  function exeQ(S, again, qid) {
-    var q = cvEl('input', 'field'); q.id = qid; q.type = 'text'; q.placeholder = 'Rechercher (intitulé, compte, type)'; q.value = S.q; q.style.width = '260px'; q.setAttribute('aria-label', 'Recherche libre'); q.addEventListener('input', function () { S.q = q.value; again(); var i = document.getElementById(qid); i.focus(); i.setSelectionRange(q.value.length, q.value.length); });
+  function exeQ(S, again, qid, ph) {
+    var q = cvEl('input', 'field'); q.id = qid; q.type = 'text'; q.placeholder = ph || 'Rechercher (intitulé, compte, type)'; q.value = S.q; q.style.width = '260px'; q.setAttribute('aria-label', 'Recherche libre'); q.addEventListener('input', function () { S.q = q.value; again(); var i = document.getElementById(qid); i.focus(); i.setSelectionRange(q.value.length, q.value.length); });
     return q;
   }
   /* Lignes de l'état par poste, rubrique ou service : budget et mois saisis (Budgets annuels), réalisé rattaché jusqu'à la période, prévision des mois restants */
@@ -21307,19 +21328,33 @@ var EXEC_REC = [
     if (A.E.length) { var all = cvEl('div'), bl = cvEl('button', 'btn', 'Voir toutes les écritures'); bl.type = 'button'; bl.addEventListener('click', function () { exeDetail('Écritures de l’exercice ' + A.ex, A.E); }); all.appendChild(bl); b.appendChild(all); }
   }
   /* Détail des écritures importées, sous chaque écran d'import de l'Entreprise (Charges réalisées, Paiements, Engagements) */
-  var EXD = { ex: '2026', dir: '', rub: '', q: '' };
+  var EXD = { ex: '2026', dir: '', pos: '', rub: '', srv: '', q: '' };
   function exdRender(view) {
     var host = document.getElementById('im-det'); if (!host) return; host.innerHTML = '';
     if (typeof activeCode !== 'function' || activeCode() !== 'ent' || !EXE_VIEW[view]) return;
-    var kind = EXE_VIEW[view], E = exeData(EXD.ex, kind).filter(function (x) { return +x.d.slice(5, 7) <= (EXD.ex === '2026' ? ROLLV.arr : 12); });
+    var kind = EXE_VIEW[view], E = exeData(EXD.ex, kind).filter(function (x) { return +x.d.slice(5, 7) <= (EXD.ex === '2026' ? ROLLV.arr : 12); }), again = function () { exdRender(view); };
     var sec = cvEl('section', 'co-blk'); sec.appendChild(cvEl('div', 'kb-h', 'Écritures importées : ' + EXE_KIND[kind][0].toLowerCase()));
     var bar = cvEl('div'); bar.style.cssText = 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px';
-    bar.appendChild(guSel([['2026', 'Exercice 2026'], ['2027', 'Exercice 2027']], EXD.ex, function (v) { EXD.ex = v; exdRender(view); }, 'Exercice'));
-    bar.appendChild(guSel([['', 'Toutes les directions']].concat(cadrDirs().concat([{ nom: EXE_COMM }]).map(function (d) { return [d.nom, d.nom]; })), EXD.dir, function (v) { EXD.dir = v; exdRender(view); }, 'Direction'));
-    bar.appendChild(guSel([['', 'Tous les types de dépenses']].concat(TYP.list.map(function (r) { return [r.id, r.nom]; })).concat([['AUT', 'Autres (non classé)']]), EXD.rub, function (v) { EXD.rub = v; exdRender(view); }, 'Rubrique'));
-    var q = cvEl('input', 'field'); q.type = 'text'; q.placeholder = 'Rechercher (libellé, tiers, pièce)'; q.value = EXD.q; q.style.width = '260px'; q.setAttribute('aria-label', 'Rechercher'); q.addEventListener('change', function () { EXD.q = q.value; exdRender(view); }); bar.appendChild(q); sec.appendChild(bar);
-    var L = E.filter(function (x) { return (!EXD.dir || x.dir === EXD.dir) && (!EXD.rub || exeRub(x) === EXD.rub) && (!EXD.q || exeNorm(x.lib + ' ' + x.tiers + ' ' + x.pc).indexOf(exeNorm(EXD.q)) >= 0); }).sort(function (a, b) { return a.d < b.d ? 1 : -1; });
-    var hint = cvEl('div', 'hint', E.length ? pl(L.length, 'écriture') + ' sur ' + E.length + ' pour un total de ' + md(L.reduce(function (a, x) { return a + x.mt; }, 0)) + ' (MGA).' : 'Aucune écriture importée pour cet exercice.'); hint.style.marginBottom = '8px'; sec.appendChild(hint); sec.appendChild(exeTable(L.slice(0, 300)));
+    var cat = function (K) { return catOf(K, EXD.ex).filter(function (r) { return r.nat === 'charges'; }).map(function (r) { return [r.cpt, r.cpt + ' — ' + r.lib]; }); };
+    bar.appendChild(guSel([['2026', 'Exercice 2026'], ['2027', 'Exercice 2027']], EXD.ex, function (v) { EXD.ex = v; EXD.rub = EXD.srv = ''; again(); }, 'Exercice'));
+    bar.appendChild(guSel([['', 'Toutes les directions']].concat(cadrDirs().concat([{ nom: EXE_COMM }]).map(function (d) { return [d.nom, d.nom]; })), EXD.dir, function (v) { EXD.dir = v; again(); }, 'Direction'));
+    bar.appendChild(guSel([['', 'Tous les postes budgétaires']].concat(TYP.list.map(function (r) { return [r.id, r.nom]; })).concat([['AUT', 'Autres (non classé)']]), EXD.pos, function (v) { EXD.pos = v; again(); }, 'Poste budgétaire'));
+    bar.appendChild(guSel([['', 'Toutes les rubriques']].concat(cat(RUB_K)).concat([['-', 'Sans rubrique']]), EXD.rub, function (v) { EXD.rub = v; again(); }, 'Rubrique'));
+    bar.appendChild(guSel([['', 'Tous les services']].concat(cat(SRV_K)).concat([['-', 'Sans service']]), EXD.srv, function (v) { EXD.srv = v; again(); }, 'Service'));
+    bar.appendChild(exeQ(EXD, again, 'exd-q', 'Rechercher (libellé, tiers, pièce, rubrique, service)')); sec.appendChild(bar);
+    /* une écriture répartie entre plusieurs services ne compte, pour le service choisi, que sa part */
+    var qn = exeNorm(EXD.q).trim(), L = [];
+    E.forEach(function (x) {
+      if ((EXD.dir && x.dir !== EXD.dir) || (EXD.pos && exeRub(x) !== EXD.pos)) return;
+      var R = exeAxeOf('brub', x), S = exeAxeOf('bsrv', x), s1 = S.filter(function (z) { return z.cpt === EXD.srv; })[0];
+      if (EXD.rub && (EXD.rub === '-' ? R.length : !R.filter(function (z) { return z.cpt === EXD.rub; }).length)) return;
+      if (EXD.srv && (EXD.srv === '-' ? S.length : !s1)) return;
+      if (qn && exeNorm([x.lib, x.tiers, x.pc].concat(R.concat(S).map(function (z) { return z.cpt + ' ' + z.lib; })).join(' ')).indexOf(qn) < 0) return;
+      L.push(s1 && s1.p < 1 ? Object.assign({}, x, { part: Math.round(x.mt * s1.p), srv1: s1 }) : x);
+    });
+    L.sort(function (a, b) { return a.d < b.d ? 1 : -1; });
+    var tot = L.reduce(function (a, x) { return a + (x.part != null ? x.part : x.mt); }, 0), np = L.filter(function (x) { return x.part != null; }).length;
+    var hint = cvEl('div', 'hint', E.length ? pl(L.length, 'écriture') + ' sur ' + E.length + ' pour un total de ' + md(tot) + ' (MGA)' + (np ? ', dont ' + pl(np, 'écriture') + ' partagée' + (np > 1 ? 's' : '') + ' entre plusieurs services : seule la part du service choisi est comptée' : '') + '. Rubrique : celle dont le compte général commence par le compte de l’écriture ; service : ceux de la direction, au prorata de leur budget (comme dans Réalisation).' : 'Aucune écriture importée pour cet exercice.'); hint.style.marginBottom = '8px'; sec.appendChild(hint); sec.appendChild(exeTable(L.slice(0, 300)));
     host.appendChild(sec); if (typeof expAuto === 'function') expAuto();
   }
   /* ----- Entreprise : les écrans par exercice s'ouvrent d'abord sur la liste des exercices ; le clic ouvre celui qu'on choisit ----- */
