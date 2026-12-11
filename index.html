@@ -448,6 +448,7 @@
   .sub button { height: 40px; min-height: 40px; padding: 0 16px 0 52px; font: 500 14px var(--font-sans); color: rgba(255,255,255,.7); }
   .sub button:hover { color: #fff; background: rgba(255,255,255,.06); }
   .sub button.on { color: #fff; font-weight: 600; background: rgba(255,255,255,.08); box-shadow: inset 3px 0 0 var(--gold-300); }
+  .sub button.sub2 { padding: 0 8px 0 64px; font-size: 13px; }
   .ent-off { display: none !important; }
   .collapse { min-height: 44px; height: auto; color: rgba(255,255,255,.6); font-size: 12px; border-top: 1px solid rgba(255,255,255,.08); padding: 0 20px; gap: 10px; }
   .collapse:hover { color: #fff; }
@@ -2064,9 +2065,9 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
           <button data-go="exe" title="Budget par poste budgétaire, par rubrique ou par service comparé au réalisé" style="display:none">Réalisation</button>
           <button data-go="cvu" title="Vue d’ensemble du cadre" style="display:none">Vue d’ensemble du cadre</button>
           <button data-go="bex" title="Budget d’exploitation par type de dépense et par direction" style="display:none">Budget d’exploitation</button>
-          <button data-go="bpos" title="Budget par poste budgétaire réparti sur 12 mois" style="display:none">Budget par Poste Budgétaire</button>
-          <button data-go="brub" title="Budget par rubrique réparti sur 12 mois" style="display:none">Budget par rubrique</button>
-          <button data-go="bsrv" title="Budget par service réparti sur 12 mois" style="display:none">Budget par Service</button>
+          <button class="sub2" data-go="bpos" title="Budget par poste budgétaire réparti sur 12 mois" style="display:none">Budget par Poste Budgétaire</button>
+          <button class="sub2" data-go="brub" title="Budget par rubrique réparti sur 12 mois" style="display:none">Budget par rubrique</button>
+          <button class="sub2" data-go="bsrv" title="Budget par service réparti sur 12 mois" style="display:none">Budget par Service</button>
           <button data-go="chn" title="De l’objectif à la réalisation" style="display:none">Du cadrage à la réalisation</button>
           <button data-go="crea" title="Factures clients, retards et paiements" style="display:none">Encaissements et créances</button>
         </div>
