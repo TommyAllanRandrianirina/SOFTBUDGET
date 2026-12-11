@@ -4703,7 +4703,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
         <div class="card">
           <div class="scroll">
             <table style="min-width:1120px">
-              <thead><tr><th>Code</th><th>Type</th><th>Motif</th><th>Auteur</th><th>Date</th><th class="num">Variation nette (MGA)</th><th>Statut</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Code</th><th>Type</th><th>Budget révisé par</th><th>Motif</th><th>Auteur</th><th>Date</th><th class="num">Variation nette (MGA)</th><th>Statut</th><th>Actions</th></tr></thead>
               <tbody id="rr-body"></tbody>
             </table>
           </div>
@@ -4735,7 +4735,10 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
             </div>
           </div>
 
-          <div class="card" style="margin-bottom:12px">
+          <!-- révision par type de budget (poste budgétaire, rubrique ou service) : rendu par rrAxRender -->
+          <div id="rr-ax" hidden style="margin-bottom:12px"></div>
+
+          <div class="card" id="rr-lc" style="margin-bottom:12px">
             <div class="scroll">
               <table style="min-width:1100px">
                 <thead><tr><th>Ligne budgétaire</th><th class="num">Budget avant</th><th class="num">Variation</th><th class="num">Budget après</th><th class="num">Consommation actuelle</th><th>Contrôle</th><th>Actions</th></tr></thead>
@@ -13879,8 +13882,8 @@ function fmAxes() {
   var RULES = [['Nul', 'Total nul'], ['Positif', 'Total positif'], ['Négatif', 'Total négatif'], ['Libre', 'Libre']];
   var ROLES = ['Responsable budgétaire', 'Direction Financière', 'Contrôleur de gestion', 'Direction Générale'];
   var REVS = [
-    { code: 'REV-2026-003', type: 'Réallocation entre lignes', motif: 'Couvrir le dépassement prévu des missions', by: ME, on: '22/10/2026', st: 'Brouillon', step: 0,
-      lines: [{ c: '6.3', before: 0, delta: 10000000 }, { c: '2.1', before: 0, delta: -10000000 }],
+    { code: 'REV-2026-003', type: 'Réallocation entre lignes', motif: 'Couvrir le dépassement prévu des missions', by: ME, on: '22/10/2026', st: 'Brouillon', step: 0, axe: 'bsrv',
+      lines: [{ k: 'bsrv', c: 'DG-100', mn: 380000000, mx: 440000000, m: null, motif: 'Missions supplémentaires de la Direction générale', delta: 20000000 }, { k: 'bsrv', c: 'RH-520', mn: 300000000, mx: 360000000, m: null, motif: 'Recrutements décalés à 2027', delta: -20000000 }],
       hist: [{ t: 'Révision créée (brouillon)', by: ME, on: '22/10/2026 15:05' }] },
     { code: 'REV-2026-002', type: 'Réduction budgétaire', motif: 'Gel des achats de licences', by: 'RANDIMBIARISON Maminirina', on: '10/08/2026', st: 'Approuvée', step: 0,
       lines: [{ c: '6x.1', before: 670000000, delta: -20000000 }],
@@ -13917,7 +13920,9 @@ function fmAxes() {
       if (t.rule === 'Positif' && net <= 0 && rv.lines.length) errs.push('Un budget supplémentaire doit augmenter le budget total.');
       if (t.rule === 'Négatif' && net >= 0 && rv.lines.length) errs.push('Une réduction budgétaire doit diminuer le budget total.');
     }
+    var R = {};
     rv.lines.forEach(function (l) {
+      if (l.k) { var c = rrAxChk(rv, l, t, R[l.k] || (R[l.k] = rrReal(rv, l.k))); errs = errs.concat(c.e); warns = warns.concat(c.w); return; }
       var before = rrBefore(rv, l), after = before + (l.delta || 0);
       var tag = l.c + ' — ' + execLine(l.c).l;
       if (t && t.rule === 'Positif' && l.delta < 0) errs.push(tag + ' : une ligne ne peut pas diminuer dans un budget supplémentaire.');
@@ -13936,7 +13941,7 @@ function fmAxes() {
     body.innerHTML = '';
     REVS.forEach(function (rv) {
       var tr = document.createElement('tr');
-      cell(tr, rv.code, 'name'); cell(tr, rv.type); cell(tr, rv.motif); cell(tr, rv.by); cell(tr, rv.on);
+      cell(tr, rv.code, 'name'); cell(tr, rv.type); cell(tr, !rv.axe ? 'Ligne budgétaire' : (BMO_K ? BMO_K[rv.axe].col : '')); /* BMO_K est défini plus bas : vide au premier rendu */ cell(tr, rv.motif); cell(tr, rv.by); cell(tr, rv.on);
       cell(tr, sgn(rrNet(rv)), 'num');
       var st = cell(tr, '');
       var map = { 'Brouillon': 'b-neutral', 'En validation': 'b-info', 'Approuvée': 'b-ok', 'Rejetée': 'b-ko' };
@@ -13991,6 +13996,10 @@ function fmAxes() {
     sel.innerHTML = '';
     EXEC.filter(function (e) { return !rv.lines.some(function (l) { return l.c === e.c; }); }).forEach(function (e) { var o = document.createElement('option'); o.value = e.c; o.textContent = e.c + ' — ' + e.l; sel.appendChild(o); });
     document.getElementById('rr-addnote').textContent = ro ? (rv.st === 'Approuvée' ? 'Budget avant révision conservé : la version précédente reste consultable.' : 'Lecture seule.') : 'Le budget « avant » suit le budget révisé actuel jusqu’' + (rrAdv() ? 'à la soumission.' : 'au verrouillage.');
+    var ax = !!rv.axe;
+    document.getElementById('rr-ax').hidden = !ax;
+    document.getElementById('rr-lc').hidden = ax;
+    if (ax) rrAxRender(rv, ro);
     var body = document.getElementById('rr-lines');
     body.innerHTML = '';
     function totals() {
@@ -14000,7 +14009,7 @@ function fmAxes() {
       document.getElementById('rr-t2').textContent = sgn(d);
       document.getElementById('rr-t3').textContent = fmt(b + d);
     }
-    rv.lines.forEach(function (l) {
+    (ax ? [] : rv.lines).forEach(function (l) {
       var tr = document.createElement('tr');
       cell(tr, l.c + ' — ' + execLine(l.c).l, 'name');
       cell(tr, fmt(rrBefore(rv, l)), 'num');
@@ -14042,7 +14051,7 @@ function fmAxes() {
       upd();
       body.appendChild(tr);
     });
-    totals();
+    if (!ax) totals();
     var dec = document.getElementById('rr-dec');
     dec.hidden = rv.st !== 'En validation';
     if (rv.st === 'En validation') {
@@ -14095,12 +14104,12 @@ function fmAxes() {
     var code = 'REV-2026-' + (n < 10 ? '00' : '0') + n;
     var d = new Date();
     function z(k) { return (k < 10 ? '0' : '') + k; }
-    REVS.unshift({ code: code, type: document.getElementById('rr-ntype').value, motif: motif, by: ME, on: z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear(), st: 'Brouillon', step: 0, lines: [], hist: [{ t: 'Révision créée (brouillon)', by: ME, on: nowStr() }] });
+    REVS.unshift({ code: code, type: document.getElementById('rr-ntype').value, motif: motif, by: ME, on: z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear(), st: 'Brouillon', step: 0, axe: 'bpos', lines: [], hist: [{ t: 'Révision créée (brouillon)', by: ME, on: nowStr() }] });
     document.getElementById('rr-nmotif').value = '';
     document.getElementById('rr-form').hidden = true;
     renderRevs();
     openRev(code);
-    rrMsg('rr-msg', 'Révision ' + code + ' créée en brouillon. Ajoutez les lignes à modifier.', 'ok');
+    rrMsg('rr-msg', 'Révision ' + code + ' créée en brouillon. Choisissez le type de budget (poste budgétaire, rubrique ou service) puis saisissez les montants révisés.', 'ok');
   });
   document.getElementById('rr-close').addEventListener('click', function () { document.getElementById('rr-d').hidden = true; rrCur = null; });
   document.getElementById('rr-type').addEventListener('change', function () { rrCur.type = this.value; document.getElementById('rr-rule').textContent = typeHint(this.value); renderRevs(); if (!document.getElementById('rr-chk').hidden) showRrChecks(); });
@@ -14119,10 +14128,10 @@ function fmAxes() {
   document.getElementById('rr-submit').addEventListener('click', function () {
     var r = showRrChecks();
     if (r.errs.length) { rrMsg('rr-dmsg', (rrAdv() ? 'Soumission' : 'Verrouillage') + ' impossible : ' + pl(r.errs.length, 'erreur bloquante') + '.', 'ko'); return; }
-    rrCur.lines.forEach(function (l) { l.before = execLine(l.c).rev; });
+    rrCur.lines.forEach(function (l) { if (l.k) { l.old = rrVig(rrCur, l); l.delta = rrDelta(rrCur, l); } else l.before = execLine(l.c).rev; });
     if (!rrAdv()) {
-      rrCur.lines.forEach(function (l) { execLine(l.c).rev = l.before + l.delta; });
       rrCur.st = 'Approuvée'; rrCur.step = 0;
+      rrApply(rrCur);
       rrHist('Révision verrouillée et appliquée au budget révisé');
       renderAll(); renderPrev(); renderRev(); renderRevs();
       rrMsg('rr-dmsg', rrCur.code + ' verrouillée : le budget révisé est mis à jour dans les disponibilités, alertes et comparaisons. Le budget avant révision reste consultable.', 'ok');
@@ -14149,10 +14158,10 @@ function fmAxes() {
     if (rrDec === 'Approuver') {
       rrHist(steps[rv.step].split(' — ')[0] + ' approuvé' + (motif ? ' — « ' + motif + ' »' : ''), who);
       if (rv.step + 1 >= steps.length) {
-        var stale = rv.lines.filter(function (l) { return execLine(l.c).rev !== l.before; });
-        if (stale.length) { rv.hist.shift(); err.textContent = 'Le budget révisé de ' + stale.map(function (l) { return l.c; }).join(', ') + ' a changé depuis la soumission : retournez la révision pour la recalculer.'; return; }
-        rv.lines.forEach(function (l) { execLine(l.c).rev = l.before + l.delta; });
+        var stale = rv.lines.filter(function (l) { return l.k ? rrVig(rv, l).tot !== l.old.tot : execLine(l.c).rev !== l.before; });
+        if (stale.length) { rv.hist.shift(); err.textContent = 'Le budget révisé de ' + stale.map(function (l) { return l.k ? l.old.lib : l.c; }).join(', ') + ' a changé depuis la soumission : retournez la révision pour la recalculer.'; return; }
         rv.st = 'Approuvée';
+        rrApply(rv);
         rrHist('Révision approuvée et appliquée au budget révisé', who);
         renderAll(); renderPrev();
         msg = rv.code + ' approuvée : le budget révisé est mis à jour dans les disponibilités, alertes et comparaisons. Le budget avant révision reste consultable.';
@@ -14171,6 +14180,106 @@ function fmAxes() {
     renderRev(); renderRevs();
     rrMsg('rr-dmsg', msg, kind);
   });
+
+  /* ----- Révision par type de budget : poste budgétaire, rubrique ou service ----- */
+  /* Les éléments et leur budget en vigueur (fourchette min-max, 12 mois) viennent de Budgets annuels › Budget par … ; chaque élément modifié devient une ligne de la révision (k : type, c : élément) */
+  var RRV = { q: '', vu: 'tous' };
+  var RR_VU = [['tous', 'Tous les éléments'], ['mod', 'Éléments révisés seulement']];
+  function rrEx(rv) { return rv.code.split('-')[1]; }
+  function rrLine(rv, c) { return rv.lines.filter(function (l) { return l.k === rv.axe && l.c === c; })[0]; }
+  /* budget en vigueur de l'élément dans Budgets annuels ; figé dans l.old à la soumission */
+  function rrVig(rv, l) {
+    var o = bmoOf(BMO_K[l.k], rrEx(rv)).filter(function (z) { return z.r.cpt === l.c; })[0];
+    return o ? { lib: o.r.lib, code: o.r.code, nat: o.r.nat, mn: o.r.bmin, mx: o.r.bmax, tot: o.tot, m: o.m.slice() } : { lib: l.c, code: l.c, nat: 'charges', mn: null, mx: null, tot: 0, m: z12() };
+  }
+  function rrOld(rv, l) { return rv.st !== 'Brouillon' && l.old ? l.old : rrVig(rv, l); }
+  /* budget révisé : même base (budget min ou max) que l'écran Budget par … ; sans mois saisis, le profil des mois en vigueur est gardé */
+  function rrNew(rv, l) {
+    var o = rrOld(rv, l), t = bmoTot({ bmin: l.mn, bmax: l.mx, bud: o.tot }, bmoBase(BMO_K[l.k], rrEx(rv)));
+    return { mn: l.mn, mx: l.mx, tot: t, m: l.m && l.m.reduce(function (a, v) { return a + v; }, 0) === t ? l.m : bmoSplit(t, l.m || o.m) };
+  }
+  function rrDelta(rv, l) { return rrNew(rv, l).tot - rrOld(rv, l).tot; }
+  /* élément source dans le Cadre de l'entreprise : le poste budgétaire, ou la rubrique ou le service de l'exercice */
+  function rrSrc(k, ex, c) { return k === 'bpos' ? typById(c) : catOf(k === 'brub' ? RUB_K : SRV_K, ex).filter(function (r) { return r.cpt === c; })[0]; }
+  /* réalisé à date de chaque élément, comme l'écran Réalisation (charges importées, ventes réparties) */
+  function rrReal(rv, k) { var A = exeAxe({ ex: rrEx(rv), kind: 'liq', upto: 0, axe: k, nat: 'tous', q: '' }), R = {}; A.NG.forEach(function (g) { A.G[g].it.forEach(function (z) { if (!z.nr) R[z.cpt] = Math.round(z.re); }); }); return R; }
+  /* application au budget révisé : lignes budgétaires, ou fourchette et mois de l'élément dans Budgets annuels */
+  function rrApply(rv) {
+    var ex = rrEx(rv);
+    rv.lines.forEach(function (l) {
+      if (!l.k) { execLine(l.c).rev = l.before + l.delta; return; }
+      var n = rrNew(rv, l), s = rrSrc(l.k, ex, l.c), K = BMO_K[l.k];
+      if (s) { s.bmin = n.mn; s.bmax = n.mx; }
+      (K.mo[ex] || (K.mo[ex] = {}))[l.c] = n.m.slice();
+    });
+  }
+  /* contrôles d'une ligne : fourchette, règle et plafond du type de révision, réalisé à date (charges) et motif */
+  function rrAxChk(rv, l, t, R) {
+    var o = rrOld(rv, l), n = rrNew(rv, l), d = n.tot - o.tot, tag = BMO_K[l.k].col + ' « ' + o.lib + ' »', e = [], w = [];
+    if (n.mn != null && n.mx != null && n.mn > n.mx) e.push(tag + ' : le budget min révisé est supérieur au budget max révisé.');
+    if (t && t.rule === 'Positif' && d < 0) e.push(tag + ' : un élément ne peut pas diminuer dans un budget supplémentaire.');
+    if (t && t.rule === 'Négatif' && d > 0) e.push(tag + ' : un élément ne peut pas augmenter dans une réduction budgétaire.');
+    if (t && t.max > 0 && o.tot > 0 && Math.abs(d) / o.tot * 100 > t.max) e.push(tag + ' : variation de ' + cadrDec(Math.abs(d) / o.tot * 100) + ' % supérieure au plafond de ' + t.max + ' % du type.');
+    if (o.nat === 'charges' && R[l.c] && n.tot < R[l.c]) e.push(tag + ' : le budget révisé (' + fmt(n.tot) + ') est inférieur au réalisé à date (' + fmt(R[l.c]) + ').');
+    if (!d && n.mn === o.mn && n.mx === o.mx && !l.m) w.push(tag + ' : aucune modification saisie.');
+    if (!String(l.motif || '').trim()) w.push(tag + ' : motif de la révision de l’élément non renseigné.');
+    return { e: e, w: w };
+  }
+  function rrAxRender(rv, ro) {
+    var box = document.getElementById('rr-ax'), ex = rrEx(rv), K = BMO_K[rv.axe], t = rrType(rv), R = rrReal(rv, rv.axe), again = function () { rrAxRender(rv, ro); };
+    var qn = exeNorm(RRV.q).trim(), hit = function (s) { return !qn || exeNorm(s).indexOf(qn) >= 0; };
+    box.innerHTML = '';
+    rv.lines.forEach(function (l) { l.delta = rrDelta(rv, l); });
+    var bar = cvEl('div'); bar.style.cssText = 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px';
+    var ts = guSel(Object.keys(BMO_K).map(function (k) { return [k, 'Type de budget : ' + BMO_K[k].col]; }), rv.axe, function (v) {
+      var n = rv.lines.length; rv.axe = v; rv.lines = []; RRV.q = ''; RRV.vu = 'tous';
+      rrHist('Type de budget révisé : ' + BMO_K[v].col); renderRev(); renderRevs();
+      rrMsg('rr-dmsg', 'Budget révisé par ' + BMO_K[v].col.toLowerCase() + (n ? ' : ' + pl(n, 'élément') + ' du type précédent retiré' + (n > 1 ? 's' : '') + ', une révision porte sur un seul type de budget.' : '.'), 'info');
+    }, 'Type de budget');
+    ts.disabled = ro; bar.appendChild(ts);
+    bar.appendChild(exeQ(RRV, again, 'rr-q'));
+    bar.appendChild(guSel(RR_VU, RRV.vu, function (v) { RRV.vu = v; again(); }, 'Éléments affichés'));
+    bar.appendChild(cvEl('span', 'hint', 'Exercice ' + ex + ' · base : ' + (bmoBase(K, ex) === 'min' ? 'budget min' : 'budget max')));
+    box.appendChild(bar);
+    var up = 0, dn = 0; rv.lines.forEach(function (l) { if (l.delta > 0) up += l.delta; else dn += l.delta; });
+    box.appendChild(dpTiles([['Éléments révisés', String(rv.lines.length), 'brand', 'sur ' + pl(bmoOf(K, ex).length, K.nom)], ['Hausses', (up ? '+' : '') + fmt(up) + ' MGA', 'warn'], ['Baisses', (dn ? '−' : '') + fmt(Math.abs(dn)) + ' MGA', 'info'], ['Variation nette', sgn(up + dn) + ' MGA', up + dn ? 'warn' : 'ok', t ? typeHint(t.n).replace(/^Règle : /, '').split(' · ')[0] : '']], { cols: 4 }));
+    /* une ligne par élément : budget en vigueur, saisie du budget révisé, écart, réalisé, motif, contrôle et actions */
+    function num(inp) { var n = parseInt0(inp.value); return n == null ? null : Math.round(n); }
+    function put(o, f) {
+      var l = rrLine(rv, o.r.cpt);
+      if (!l) { l = { k: rv.axe, c: o.r.cpt, mn: o.r.bmin, mx: o.r.bmax, m: null, motif: '', delta: 0 }; rv.lines.push(l); }
+      f(l); l.delta = rrDelta(rv, l); again(); renderRevs();
+      if (!document.getElementById('rr-chk').hidden) showRrChecks();
+    }
+    function inp(v, lbl, fn, w) { var i = cvEl('input', 'cellin'); i.type = 'text'; i.value = v == null ? '' : (typeof v === 'number' ? fmt(v) : v); i.disabled = ro; i.setAttribute('aria-label', lbl); if (typeof v !== 'string') { i.setAttribute('inputmode', 'numeric'); i.placeholder = '—'; } if (w) i.style.width = w; i.addEventListener('change', function () { fn(i); }); return i; }
+    var T = {}, rows = [];
+    bmoOf(K, ex).filter(function (o) { return hit([o.r.lib, o.r.code, K.cle, o.r.nat].join(' ')) && (RRV.vu === 'tous' || rrLine(rv, o.r.cpt)); }).forEach(function (o) {
+      var r = o.r, l = rrLine(rv, r.cpt), a = l ? rrOld(rv, l) : { lib: r.lib, mn: r.bmin, mx: r.bmax, tot: o.tot, m: o.m }, n = l ? rrNew(rv, l) : { mn: r.bmin, mx: r.bmax, tot: o.tot, m: o.m }, d = n.tot - a.tot;
+      var z = T[r.nat] || (T[r.nat] = { a: 0, n: 0 }); z.a += a.tot; z.n += n.tot;
+      var nm = cvEl('div'); nm.style.minWidth = '220px'; nm.appendChild(cvEl('b', null, r.lib)); nm.appendChild(cvEl('div', 'hby', K.cle + ' ' + r.code + ' · ' + (r.nat === 'produits' ? 'Produits' : 'Charges')));
+      var ec = cvEl('div'); ec.appendChild(cvEl('div', null, l ? sgn(d) : '—')); if (l && d && a.tot) ec.appendChild(cvEl('div', 'hby', (d > 0 ? '+' : '−') + cadrDec(Math.abs(d) / a.tot * 100) + ' %'));
+      var ck = cvEl('div'); if (!l) ck.appendChild(badge('Inchangé', 'b-neutral')); else { var c = rrAxChk(rv, l, t, R); ck.appendChild(c.e.length ? badge('À corriger', 'b-ko') : (c.w.length ? badge('À compléter', 'b-warn') : badge('OK', 'b-ok'))); ck.title = c.e.concat(c.w).join('\n'); }
+      var act = cvEl('div'); act.style.cssText = 'display:flex;justify-content:flex-end';
+      act.appendChild(catIco('voir', 'Comparer les mois de ' + r.lib, function () {
+        var mr = ROLLM.map(function (m, i) { var e = n.m[i] - a.m[i]; return [m, fmt(a.m[i]), fmt(n.m[i]), e ? sgn(e) : '—']; });
+        mr.push([bn('Total'), bn(fmt(a.tot)), bn(fmt(n.tot)), bn(sgn(d))]);
+        var mt = dpMini(['Mois', 'Budget en vigueur (MGA)', 'Budget révisé (MGA)', 'Écart (MGA)'], mr, [1, 2, 3], ''); mt.querySelector('table').style.minWidth = '0';
+        guModal('Mois en vigueur et révisés : ' + r.lib + ' ' + ex, mt, 720);
+      }));
+      act.appendChild(catIco('mod', 'Répartir sur les mois le budget révisé de ' + r.lib, function () { monthsAsk(n.tot, n.m, 'Répartition révisée : ' + r.lib + ' ' + ex, function (v) { put(o, function (x) { x.m = bmoSplit(n.tot, v.map(function (q) { return Math.round(q); })); }); }); }, ro || !n.tot));
+      act.appendChild(catIco('sup', 'Retirer ' + r.lib + ' de la révision', function () { rv.lines.splice(rv.lines.indexOf(l), 1); again(); renderRevs(); if (!document.getElementById('rr-chk').hidden) showRrChecks(); }, ro || !l));
+      rows.push([nm, a.mn == null ? '—' : fmt(a.mn), a.mx == null ? '—' : fmt(a.mx), fmt(a.tot),
+        inp(n.mn, 'Budget min révisé de ' + r.lib, function (i) { put(o, function (x) { x.mn = num(i); }); }, '120px'),
+        inp(n.mx, 'Budget max révisé de ' + r.lib, function (i) { put(o, function (x) { x.mx = num(i); }); }, '120px'),
+        l && d ? bn(fmt(n.tot)) : fmt(n.tot), ec, R[r.cpt] ? fmt(R[r.cpt]) : '—',
+        inp(l ? l.motif : '', 'Motif de la révision de ' + r.lib, function (i) { put(o, function (x) { x.motif = i.value.trim(); }); }, '220px'),
+        ck, act]);
+    });
+    [['charges', 'Total des charges'], ['produits', 'Total des produits']].forEach(function (g) { var z = T[g[0]]; if (z) rows.push([bn(g[1]), '', '', bn(fmt(z.a)), '', '', bn(fmt(z.n)), bn(sgn(z.n - z.a)), '', '', '', '']); });
+    var tb = dpMini([K.col, 'Budget min actuel', 'Budget max actuel', 'Budget actuel', 'Budget min révisé', 'Budget max révisé', 'Budget révisé', 'Écart', 'Réalisé à date', 'Motif de la révision', 'Contrôle', ''], rows, [1, 2, 3, 4, 5, 6, 7, 8], qn ? 'Aucun élément ne contient « ' + RRV.q.trim() + ' ».' : (RRV.vu === 'mod' ? 'Aucun élément révisé pour l’instant.' : K.vide + ' pour l’exercice ' + ex + ' : créez-en dans le Cadre de l’entreprise.'));
+    tb.querySelector('table').style.minWidth = '1650px';
+    exeBlk(box, 'Budget ' + ex + ' ' + K.titre + ' : en vigueur et révisé (MGA)', tb, ro ? 'Budget en vigueur figé à la ' + (rrAdv() ? 'soumission' : 'révision') + ' ; le budget révisé est ' + (rv.st === 'Approuvée' ? 'appliqué dans Budgets annuels › Budget ' + K.titre + '.' : 'appliqué après approbation.') : 'Les montants en vigueur sont repris de Budgets annuels › Budget ' + K.titre + ' (fourchette min-max et 12 mois). Saisissez le budget min ou max révisé et le motif : le budget révisé suit la même base, les mois gardent leur profil. L’œil compare les mois, le crayon répartit le budget révisé, la corbeille retire l’élément de la révision.');
+  }
 
   /* Types de révision */
   function logT(t) { TREVH.unshift({ t: t, by: ME, on: nowStr() }); renderTypes(); }
