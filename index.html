@@ -14555,52 +14555,73 @@ var EXEC_REC = [
     { code: 'BUD-2026-007', lib: 'Budget Ressources Humaines 2026', prof: 'Entreprise', ex: '2026', amt: 0, st: 'Brouillon' },
     { code: 'BUD-2025-001', lib: 'Budget général 2025', prof: 'Entreprise', ex: '2025', amt: 4420000000, st: 'Clôturé' }
   ];
-  var rpCur = null, rpFil = { ent: 'Toutes les entités', per: 'Année 2026 (cumul)', st: 'Tous les statuts', ver: null, grp: 'ligne' };
+  var rpCur = null, rpFil = { per: 'Année 2026 (cumul)', st: 'Tous les statuts', ver: null, axe: 'bpos', base: 'max' };
   var rpOut = null;
 
   function sumF(a, k) { return a.reduce(function (s, x) { return s + (x[k] || 0); }, 0); }
   function allEnts() { return ['Toutes les entités'].concat(uniq(EXEC.map(function (r) { return r.ent; }))); }
   function perMonths(key) { return { 'Cumul à fin T1': 3, 'Cumul à fin T2': 6, 'Cumul à fin T3': 9, 'Année 2026 (cumul)': 12 }[key] || 12; }
   function perQ(key) { return { 'Cumul à fin T1': 0, 'Cumul à fin T2': 1, 'Cumul à fin T3': 2, 'Année 2026 (cumul)': 3 }[key]; }
-  function entRows(f) { return EXEC.filter(function (r) { return !f.ent || f.ent === 'Toutes les entités' || r.ent === f.ent; }); }
   function refPT() { if (rpVerPT) { var x = PT.versions.filter(function (v) { return String(v.v) === rpVerPT; })[0]; if (x) return x; } return PT.versions.filter(function (v) { return v.ref; })[0]; }
   /* profils visibles : ceux du rôle d'accès, limités au profil actif (l'Entreprise ne voit que ses propres données) */
   function accProfiles() { var a = ACCESS[ACC].profiles, pn = typeof names !== 'undefined' && typeof activeCode === 'function' ? names[activeCode()] : null; return pn && a.indexOf(pn) >= 0 ? [pn] : a; }
   function thr() { return { w: (parseInt0(document.getElementById('al-warn').value) || 90) / 100, o: (parseInt0(document.getElementById('al-over').value) || 100) / 100 }; }
+  /* ----- Entreprise : états, comparaison de versions et bilan par poste budgétaire, rubrique ou service (mêmes données que Réalisation et Disponibilités) ----- */
+  var RP_AXE = [['bpos', 'Par poste budgétaire'], ['brub', 'Par rubrique'], ['bsrv', 'Par service']];
+  var RP_UPTO = { 'Cumul à fin T1': 3, 'Cumul à fin T2': 6, 'Cumul à fin T3': 9 };
+  /* éléments dont les montants sont réservés aux rôles habilités */
+  var RP_SENS = /salaire|rémunération|personnel/i;
+  /* exercice du budget choisi */
+  function rpEx(b) { b = b || baseBud('Entreprise'); return b && b.ex ? String(b.ex) : '2026'; }
+  /* budget des éléments dans la version k (sur n) : la dernière est le budget en vigueur ; une version antérieure reprend le budget d'avant les révisions approuvées qui la suivent */
+  function rpVer(ex, axe, k, n) {
+    var R = REVS.filter(function (rv) { return rv.st === 'Approuvée' && rrEx(rv) === ex && rv.lines.some(function (l) { return l.k; }); }).reverse(), out = {};
+    (k >= n ? [] : R.slice(k - 1)).forEach(function (rv) { rv.lines.forEach(function (l) { if (l.k === axe && l.old && !out[l.c]) out[l.c] = l.old; }); });
+    return out;
+  }
+  /* lignes de charges d'un état par axe : budget de la version choisie (et budget initial), réalisé, engagements et paiements cumulés à fin de mois.
+     o : b budget, ver version, axe, base (max ou min), upto mois de l'arrêté (0 : dernier import) ; un autre budget que celui de référence est mis à son échelle */
+  function rpAxe(o) {
+    var b = o.b || baseBud('Entreprise'), ref = refBud('Entreprise'), S = { ex: rpEx(b), kind: 'liq', upto: o.upto || 0, axe: o.axe, base: o.base || 'max', nat: 'charges', q: '' };
+    var A = exeAxe(S); S.kind = 'eng'; var AE = exeAxe(S); S.kind = 'pay'; var AP = exeAxe(S);
+    var fct = b && ref && b.code !== ref.code ? cmpFactor(b, ref) || 1 : 1, n = verCount(b), k = parseInt(String(o.ver || '').replace('v', ''), 10) || n, V = rpVer(S.ex, S.axe, k, n), I = rpVer(S.ex, S.axe, 1, n);
+    function tot(x, z) { return x ? bmoTot({ bmin: x.mn, bmax: x.mx, bud: x.tot }, S.base) : z.an; }
+    var it = A.G.charges.it.map(function (z, i) {
+      var j = fct === 1 ? 1 : fct * cmpJit(b.code, i), v = V[z.cpt], en = exeTwin(AE, 'charges', z).re, pa = exeTwin(AP, 'charges', z).re, sc = function (x) { return x == null ? null : Math.round(x * j); };
+      return { cpt: z.cpt, lib: z.lib, sub: z.sub, nr: z.nr, s: !z.nr && RP_SENS.test(z.lib), mn: sc(v ? v.mn : z.mn), mx: sc(v ? v.mx : z.mx), an: sc(tot(v, z)), ini: sc(tot(I[z.cpt], z)), re: z.re, en: en, ec: Math.max(en - z.re, 0), pa: pa, rm: z.rm };
+    });
+    return { K: A.K, ex: S.ex, upto: A.upto, it: it };
+  }
+  /* mois de l'arrêté d'une période des états */
+  function rpUpto(f) { return RP_UPTO[f.per] || 0; }
+  function rpArr(upto) { return 'Réalisations importées jusqu’à fin ' + PERS_MOIS[(upto || ROLLV.arr) - 1] + ' (charges).'; }
+  /* lignes d'un état : intitulé de l'élément, puis les colonnes chiffrées */
+  function rpLine(z, c) { return { c: [z.lib].concat(c), s: z.s }; }
 
   var REPORTS = [
-    { id: 'r13', n: 'Budget versus réalisations', pr: ['Entreprise'], fl: ['per', 'grp'], pdf: true, build: function (f) {
-      var fa = PER[f.per] || 1, tp = 0, tr = 0;
-      var rows = groupsBy(f.grp || 'ligne', fa).map(function (g) { tp += g.rev; tr += g.real; return { c: [g.label, g.rev, g.real, g.rev - g.real, pctf(g.rev ? g.real / g.rev : 0)] }; });
-      return { cols: [['Élément', 0], ['Prévu (budget)', 1], ['Réalisé', 1], ['Écart', 1], ['Taux de réalisation', 1]], rows: rows, tot: ['Total', tp, tr, tp - tr, tp ? pctf(tr / tp) : '—'], chk: null, note: 'Réalisations arrêtées au 30/09/2026 (import du 30/09/2026 17:12).' };
+    { id: 'r13', n: 'Budget versus réalisations', pr: ['Entreprise'], fl: ['per', 'axe'], pdf: true, build: function (f) {
+      var X = rpAxe({ ver: f.ver, axe: f.axe, base: f.base, upto: rpUpto(f) }), tp = 0, tr = 0;
+      var rows = X.it.map(function (z) { tp += z.an; tr += z.re; return rpLine(z, [z.an, z.re, z.an - z.re, z.an ? pctf(z.re / z.an) : '—']); });
+      return { cols: [[X.K.col, 0], ['Prévu (budget)', 1], ['Réalisé', 1], ['Écart', 1], ['Taux de réalisation', 1]], rows: rows, tot: ['Total', tp, tr, tp - tr, tp ? pctf(tr / tp) : '—'], chk: null, note: rpArr(X.upto) };
     } },
-    { id: 'r1', n: 'Budget par rubrique et ligne', pr: ['Entreprise'], fl: ['ent'], pdf: false, build: function (f) {
-      var list = entRows(f), rows = [];
-      uniq(list.map(function (r) { return r.rub; })).forEach(function (rub) {
-        var g = list.filter(function (r) { return r.rub === rub; });
-        rows.push({ c: [rub, sumF(g, 'ini'), sumF(g, 'rev'), sumF(g, 'rev') - sumF(g, 'ini')], b: true, s: g.some(function (r) { return r.c === '6.1'; }) });
-        g.forEach(function (r) { rows.push({ c: ['    ' + r.c + ' — ' + r.l, r.ini, r.rev, r.rev - r.ini], s: r.c === '6.1' }); });
-      });
-      var tot = ['Total', sumF(list, 'ini'), sumF(list, 'rev'), sumF(list, 'rev') - sumF(list, 'ini')];
-      var src = groupsBy('ligne', 1).filter(function (g) { return list.some(function (r) { return r.c + ' — ' + r.l === g.label; }); }).reduce(function (s, g) { return s + g.rev; }, 0);
-      return { cols: [['Rubrique / ligne', 0], ['Budget initial', 1], ['Budget révisé', 1], ['Variation', 1]], rows: rows, tot: tot, chk: { label: 'Budget révisé des Disponibilités', a: tot[2], b: src } };
+    { id: 'r1', n: 'Budget par rubrique et ligne', pr: ['Entreprise'], fl: ['axe'], pdf: false, build: function (f) {
+      var X = rpAxe({ ver: f.ver, axe: f.axe, base: f.base }), T = [0, 0];
+      var rows = X.it.filter(function (z) { return !z.nr; }).map(function (z) { T[0] += z.ini; T[1] += z.an; return rpLine(z, [z.ini, z.an, z.an - z.ini]); });
+      var src = exeAxe({ ex: X.ex, kind: 'liq', upto: 0, axe: f.axe, base: f.base, nat: 'charges', q: '' }).G.charges.T.an;
+      return { cols: [[X.K.col, 0], ['Budget initial', 1], ['Budget révisé', 1], ['Variation', 1]], rows: rows, tot: ['Total', T[0], T[1], T[1] - T[0]], chk: { label: 'Budget retenu des Disponibilités par ' + X.K.nom, a: T[1], b: src } };
     } },
-    { id: 'r2', n: 'Budget par service ou entité', pr: ['Entreprise'], fl: ['per'], pdf: false, build: function (f) {
-      var fa = PER[f.per] || 1, rows = [];
-      uniq(EXEC.map(function (r) { return r.ent; })).forEach(function (en) {
-        var g = EXEC.filter(function (r) { return r.ent === en; }), rev = sumF(g, 'rev'), real = Math.round(sumF(g, 'real') * fa);
-        rows.push({ c: [en, sumF(g, 'ini'), rev, real, pctf(real / rev)] });
-      });
-      var tot = ['Total', sumF(EXEC, 'ini'), sumF(EXEC, 'rev'), Math.round(sumF(EXEC, 'real') * fa), pctf(Math.round(sumF(EXEC, 'real') * fa) / sumF(EXEC, 'rev'))];
-      var src = groupsBy('ent', 1).reduce(function (s, g) { return s + g.rev; }, 0);
-      return { cols: [['Entité', 0], ['Budget initial', 1], ['Budget révisé', 1], ['Réalisé', 1], ['Taux d’exécution', 1]], rows: rows, tot: tot, chk: { label: 'Budget révisé par entité (Disponibilités)', a: tot[2], b: src } };
+    { id: 'r2', n: 'Budget par service ou entité', pr: ['Entreprise'], fl: ['per', 'axe'], pdf: false, build: function (f) {
+      var X = rpAxe({ ver: f.ver, axe: f.axe, base: f.base, upto: rpUpto(f) }), T = [0, 0, 0];
+      var rows = X.it.map(function (z) { T[0] += z.ini; T[1] += z.an; T[2] += z.re; return rpLine(z, [z.ini, z.an, z.re, z.an ? pctf(z.re / z.an) : '—']); });
+      var src = exeAxe({ ex: X.ex, kind: 'liq', upto: 0, axe: f.axe, base: f.base, nat: 'charges', q: '' }).G.charges.T.an;
+      return { cols: [[X.K.col, 0], ['Budget initial', 1], ['Budget révisé', 1], ['Réalisé', 1], ['Taux d’exécution', 1]], rows: rows, tot: ['Total', T[0], T[1], T[2], T[1] ? pctf(T[2] / T[1]) : '—'], chk: { label: 'Budget retenu des Disponibilités par ' + X.K.nom, a: T[1], b: src }, note: rpArr(X.upto) };
     } },
-    { id: 'r3', n: 'Budget par période', pr: ['Entreprise'], fl: ['ent'], pdf: false, build: function (f) {
-      var list = entRows(f);
-      var rows = list.map(function (r) { return { c: [r.c + ' — ' + r.l, r.rev, Math.round(r.real * 0.25), Math.round(r.real * 0.52), Math.round(r.real * 0.78)], s: r.c === '6.1' }; });
-      var tot = ['Total', sumF(list, 'rev'), 0, 0, 0];
-      rows.forEach(function (r) { tot[2] += r.c[2]; tot[3] += r.c[3]; tot[4] += r.c[4]; });
-      return { cols: [['Ligne', 0], ['Budget révisé annuel', 1], ['Réalisé cumulé T1', 1], ['Réalisé cumulé T2', 1], ['Réalisé cumulé T3', 1]], rows: rows, tot: tot, chk: null };
+    { id: 'r3', n: 'Budget par période', pr: ['Entreprise'], fl: ['axe'], pdf: false, build: function (f) {
+      var X = rpAxe({ ver: f.ver, axe: f.axe, base: f.base }), tot = ['Total', 0, 0, 0, 0];
+      /* réalisé cumulé à la fin de chaque trimestre, d'après les mois des écritures rattachées */
+      var cum = function (z, n) { return Math.round(z.rm.slice(0, Math.min(n, X.upto)).reduce(function (a, v) { return a + v; }, 0)); };
+      var rows = X.it.map(function (z) { var c = [z.an, cum(z, 3), cum(z, 6), cum(z, 9)]; c.forEach(function (v, i) { tot[i + 1] += v; }); return rpLine(z, c); });
+      return { cols: [[X.K.col, 0], ['Budget annuel', 1], ['Réalisé cumulé T1', 1], ['Réalisé cumulé T2', 1], ['Réalisé cumulé T3', 1]], rows: rows, tot: tot, chk: null, note: rpArr(X.upto) };
     } },
     { id: 'r4', n: 'Budget par projet ou programme', pr: ['Entité publique', 'Projet / Programme'], fl: [], pdf: false, build: function (f, ctx) {
       if (ctx === 'Projet / Programme') {
@@ -14650,25 +14671,25 @@ var EXEC_REC = [
       tot[3] = tot[2] - tot[1];
       return { cols: [['Ligne', 0], ['Demandé', 1], ['Arbitré (enregistré)', 1], ['Écart', 1], ['Décision', 0], ['Priorité', 0]], rows: rows, tot: rows.length ? tot : null, chk: null, note: rows.length ? '' : 'Aucune consolidation transmise à l’arbitrage.' };
     } },
-    { id: 'r8', n: 'Suivi des engagements et réalisations', pr: ['Entreprise'], fl: ['ent', 'per'], pdf: false, build: function (f) {
-      var fa = PER[f.per] || 1;
-      var list = entRows(f), T = { rev: 0, eng: 0, real: 0, pay: 0, avail: 0 };
-      var rows = list.map(function (r) {
-        var m = metrics(r, fa);
-        T.rev += r.rev; T.eng += m.eng; T.real += m.real; T.pay += m.pay || 0; T.avail += m.avail;
-        return { c: [r.c + ' — ' + r.l, r.rev, m.eng, m.real, m.pay == null ? 'Non importé' : m.pay, m.avail, pctf(r.rev ? m.eng / r.rev : 0), pctf(m.taux), m.pay == null ? '—' : pctf(r.rev ? m.pay / r.rev : 0)], s: r.c === '6.1' };
+    { id: 'r8', n: 'Suivi des engagements et réalisations', pr: ['Entreprise'], fl: ['per', 'axe'], pdf: false, build: function (f) {
+      var X = rpAxe({ ver: f.ver, axe: f.axe, base: f.base, upto: rpUpto(f) }), T = { an: 0, en: 0, re: 0, pa: 0, di: 0 };
+      /* disponible = budget − engagements en cours − réalisé (formule A de Disponibilités) */
+      var rows = X.it.map(function (z) {
+        var di = Math.round(z.an - z.re - z.ec); T.an += z.an; T.en += z.en; T.re += z.re; T.pa += z.pa; T.di += di;
+        return rpLine(z, [z.an, z.en, z.re, z.pa, di, z.an ? pctf(z.en / z.an) : '—', z.an ? pctf(z.re / z.an) : '—', z.an ? pctf(z.pa / z.an) : '—']);
       });
-      var tot = ['Total', T.rev, T.eng, T.real, T.pay, T.avail, T.rev ? pctf(T.eng / T.rev) : '—', T.rev ? pctf(T.real / T.rev) : '—', T.rev ? pctf(T.pay / T.rev) : '—'];
-      var src = list.reduce(function (s, r) { return s + metrics(r, fa).avail; }, 0);
-      return { cols: [['Ligne', 0], ['Budget révisé', 1], ['Engagements', 1], ['Réalisations', 1], ['Paiements', 1], ['Disponible', 1], ['Taux d’engagement', 1], ['Taux de réalisation', 1], ['Taux de paiement', 1]], rows: rows, tot: tot, chk: { label: 'Disponible affiché dans Disponibilités', a: T.avail, b: src } };
+      var tot = ['Total', T.an, T.en, T.re, T.pa, T.di, T.an ? pctf(T.en / T.an) : '—', T.an ? pctf(T.re / T.an) : '—', T.an ? pctf(T.pa / T.an) : '—'];
+      var D = rpAxe({ axe: f.axe, base: f.base, upto: rpUpto(f), b: refBud('Entreprise') }), src = D.it.reduce(function (s, z) { return s + Math.round(z.an - z.re - z.ec); }, 0);
+      return { cols: [[X.K.col, 0], ['Budget révisé', 1], ['Engagements', 1], ['Réalisations', 1], ['Paiements', 1], ['Disponible', 1], ['Taux d’engagement', 1], ['Taux de réalisation', 1], ['Taux de paiement', 1]], rows: rows, tot: tot, chk: { label: 'Disponible affiché dans Disponibilités (formule A)', a: T.di, b: src }, note: rpArr(X.upto) };
     } },
-    { id: 'r9', n: 'Écarts et dépassements', pr: ['Entreprise'], fl: [], pdf: false, build: function () {
-      var t = thr();
-      var rows = EXEC.map(function (r) {
-        var used = engOf(r.c) + r.real, ratio = used / r.rev;
-        return { ratio: ratio, s: r.c === '6.1', c: [r.c + ' — ' + r.l, r.rev, used, used - r.rev, pctf(ratio), ratio > t.o ? 'Dépassement' : (ratio >= t.w ? 'Alerte seuil' : 'Normal')] };
+    { id: 'r9', n: 'Écarts et dépassements', pr: ['Entreprise'], fl: ['axe'], pdf: false, build: function (f) {
+      var t = thr(), X = rpAxe({ ver: f.ver, axe: f.axe, base: f.base });
+      /* consommé = réalisé + engagements en cours ; un élément sans budget mais consommé est en dépassement, comme dans Alertes */
+      var rows = X.it.filter(function (z) { return !z.nr; }).map(function (z) {
+        var used = Math.round(z.re + z.ec), ratio = z.an ? used / z.an : (used ? Infinity : 0);
+        return { ratio: ratio, s: z.s, c: [z.lib, z.an, used, used - z.an, z.an ? pctf(ratio) : '—', ratio > t.o ? 'Dépassement' : (ratio >= t.w ? 'Alerte seuil' : 'Normal')] };
       }).sort(function (a, b) { return b.ratio - a.ratio; });
-      return { cols: [['Ligne', 0], ['Budget révisé', 1], ['Engagé + réalisé', 1], ['Écart', 1], ['Consommation', 1], ['Statut', 0]], rows: rows, tot: null, chk: null, note: 'Seuils appliqués : alerte ' + Math.round(t.w * 100) + ' %, dépassement ' + Math.round(t.o * 100) + ' % (paramétrés dans Dépassements et alertes).' };
+      return { cols: [[X.K.col, 0], ['Budget révisé', 1], ['Engagé + réalisé', 1], ['Écart', 1], ['Consommation', 1], ['Statut', 0]], rows: rows, tot: null, chk: null, note: 'Seuils appliqués : alerte ' + Math.round(t.w * 100) + ' %, dépassement ' + Math.round(t.o * 100) + ' % (paramétrés dans Dépassements et alertes). ' + rpArr(X.upto) };
     } },
     { id: 'r10', n: 'Historique des révisions', pr: ['Entreprise'], fl: [], pdf: true, build: function () {
       var rows = REVS.map(function (rv) { return { c: [rv.code, rv.type, rv.motif, rv.by, rv.on, rrNet(rv), rv.st] }; });
@@ -14696,7 +14717,6 @@ var EXEC_REC = [
   function repById(id) { return REPORTS.filter(function (r) { return r.id === id; })[0]; }
   function rpCtx() { return document.getElementById('rp-prof').value; }
   function rpMsg(t, k) { noteTo('rp-msg', t, k); }
-  var GRPS = [['ligne', 'Par ligne'], ['rub', 'Par rubrique'], ['ent', 'Par entité']];
   function verCount(b) { return b && b.code === 'BUD-2025-001' ? 3 : 2; }
   function verOptionsFor(ctx, b) {
     if (ctx === 'Entreprise') { var n = verCount(b), a = []; for (var k = n; k >= 1; k--) a.push(['v' + k, 'Version ' + k + (k === 1 ? ' — Initiale' : ' — Révisée') + (k === n ? ' (dernière)' : '')]); return a; }
@@ -14710,9 +14730,8 @@ var EXEC_REC = [
     var ctx = rpCtx(), parts = [], b = baseBud(ctx);
     var vl = (verLabel(ctx, rpFil.ver) || '—').toLowerCase(); parts.push('Budget : ' + (b ? b.code : '—') + ' · ' + (vl.indexOf('version') === 0 ? '' : 'version ') + vl);
     if (rep.fl.indexOf('per') >= 0) parts.push(rpFil.per);
-    if (rep.fl.indexOf('ent') >= 0) parts.push(rpFil.ent);
     if (rep.fl.indexOf('st') >= 0) parts.push('Statut : ' + rpFil.st.toLowerCase());
-    if (rep.fl.indexOf('grp') >= 0) parts.push(GRPS.filter(function (g) { return g[0] === rpFil.grp; })[0][1].toLowerCase());
+    if (rep.fl.indexOf('axe') >= 0) parts.push(RP_AXE.filter(function (g) { return g[0] === rpFil.axe; })[0][1].toLowerCase() + ' · ' + (rpFil.base === 'min' ? 'budget min' : 'budget max'));
     var cx = cmpTxt(repCmpCol(rep, ctx)); if (cx) parts.push(cx);
     return parts.join(' · ');
   }
@@ -14750,12 +14769,11 @@ var EXEC_REC = [
     h += fld('Budget comparé aux réalisations', 'rp-p-bud', bopts);
     h += fld('Version du budget', 'rp-p-ver', verOptions(ctx).map(function (o) { return opt(o[0], o[1], String(o[0]) === String(rpFil.ver)); }).join(''), ctx === 'Entité publique' ? 'Une seule version consolidée pour ce profil.' : 'Par défaut : la dernière version.');
     if (rep.fl.indexOf('per') >= 0) h += fld('Période des réalisations', 'rp-p-per', Object.keys(PER).map(function (k) { return opt(k, k, k === rpFil.per); }).join(''));
-    if (rep.fl.indexOf('ent') >= 0) h += fld('Entité', 'rp-p-ent', allEnts().map(function (k) { return opt(k, k, k === rpFil.ent); }).join(''));
     if (rep.fl.indexOf('st') >= 0) h += fld('Statut', 'rp-p-st', ['Tous les statuts', 'Non démarrée', 'Brouillon', 'Soumise', 'Acceptée', 'Retournée'].map(function (k) { return opt(k, k, k === rpFil.st); }).join(''));
-    if (rep.fl.indexOf('grp') >= 0) h += fld('Regroupement', 'rp-p-grp', GRPS.map(function (g) { return opt(g[0], g[1], g[0] === rpFil.grp); }).join(''));
+    if (rep.fl.indexOf('axe') >= 0) { h += fld('Axe', 'rp-p-axe', RP_AXE.map(function (g) { return opt(g[0], g[1], g[0] === rpFil.axe); }).join(''), 'Éléments du Cadre de l’entreprise, montants de Budgets annuels.'); h += fld('Budget', 'rp-p-base', EXE_BASE.map(function (g) { return opt(g[0], g[1], g[0] === rpFil.base); }).join('')); }
     h += '</div>';
     if (rep.fl.indexOf('per') < 0) h += '<div class="rpbud-hint">Cet état porte sur l’exercice complet : il n’y a pas de période à choisir.</div>';
-    h += '<div class="rpbud-hint">Réalisations arrêtées au 30/09/2026 (dernier import du 30/09/2026 17:12).</div>';
+    h += '<div class="rpbud-hint">' + (rep.fl.indexOf('axe') >= 0 ? rpArr(0) : 'Réalisations arrêtées au 30/09/2026 (dernier import du 30/09/2026 17:12).') + '</div>';
     h += '<div id="rp-bud2" class="rpbud" style="border:0;padding:0;background:none;margin:0"></div>';
     h += '<div class="rpbud-go"><button type="button" class="btn primary" id="rp-go">Consulter l’état</button></div>';
     el.innerHTML = h;
@@ -14764,8 +14782,9 @@ var EXEC_REC = [
     function bind(id, fn) { var x = document.getElementById(id); if (x) x.addEventListener('change', function () { fn(x.value); }); }
     bind('rp-p-bud', function (v) { rpBase = v; rpFil.ver = null; renderEdParams(rep, ctx); });
     bind('rp-p-ver', function (v) { rpFil.ver = v; });
-    bind('rp-p-per', function (v) { rpFil.per = v; }); bind('rp-p-ent', function (v) { rpFil.ent = v; });
-    bind('rp-p-st', function (v) { rpFil.st = v; }); bind('rp-p-grp', function (v) { rpFil.grp = v; });
+    bind('rp-p-per', function (v) { rpFil.per = v; });
+    bind('rp-p-st', function (v) { rpFil.st = v; });
+    bind('rp-p-axe', function (v) { rpFil.axe = v; }); bind('rp-p-base', function (v) { rpFil.base = v; });
     document.getElementById('rp-go').addEventListener('click', function () { rpGen = true; runReport(); });
   }
   function renderAccessSelects() {
@@ -14839,7 +14858,7 @@ var EXEC_REC = [
     if (!rpGen) { rpOut = null; return; }
     var restore = scenarioApply(ctx), out;
     try { out = rep.build(rpFil, ctx); } finally { restore(); }
-    if (ctx === 'Entreprise') { var vn = verCount(baseBud(ctx)), vk = parseInt(String(rpFil.ver).replace('v', ''), 10) || vn; if (vk < vn) out.cols.forEach(function (c) { c[0] = c[0].replace('Budget révisé', vk === 1 ? 'Budget initial' : 'Budget (version ' + vk + ')'); }); }
+    if (ctx === 'Entreprise') { var vn = verCount(baseBud(ctx)), vk = parseInt(String(rpFil.ver).replace('v', ''), 10) || vn; if (vk < vn && out.cols.every(function (c) { return c[0] !== 'Budget initial'; })) out.cols.forEach(function (c) { c[0] = c[0].replace('Budget révisé', vk === 1 ? 'Budget initial' : 'Budget (version ' + vk + ')'); }); }
     out = applyCompare(rep, out, ctx);
     rpOut = out;
     var hasS = out.rows.some(function (r) { return r.s; });
@@ -15267,20 +15286,14 @@ var EXEC_REC = [
   document.getElementById('bv-print').addEventListener('click', function () { bkMsg('bv-msg', 'Impression lancée : paramètres en en-tête, tableau par catégorie et solde bancaire.', 'info'); });
 
   /* ---------- Bilan d’exécution ---------- */
-  var CADM = { bud: 'BUD-2026-001', ver: null, rec: 'BUD-2026-008', recVer: null, arret: '2026-09-30', grp: 'rub', cmp: '', gen: false, tab: 1, ops: { stop: null, rep: null, concord: null }, versions: [], out: null };
+  var CADM = { bud: 'BUD-2026-001', ver: null, rec: 'BUD-2026-008', recVer: null, arret: '2026-09-30', grp: 'bpos', cmp: '', gen: false, tab: 1, ops: { stop: null, rep: null, concord: null }, versions: [], out: null };
   var CM_TABS = ['Dépenses', 'Recettes', 'Résultat d’exécution', 'Trésorerie', 'Opérations de clôture'];
   function cmDepBuds() { return (BUDGETS || []).filter(function (b) { return b.nature === 'Dépense' && b.prof === 'Entreprise' && b.amt > 0; }); }
   function cmRecBuds() { return (BUDGETS || []).filter(function (b) { return b.nature === 'Recette' && b.prof === 'Entreprise' && b.amt > 0; }); }
   function cmFrozen() { return CADM.versions.length && CADM.versions[0].st === 'Figé'; }
+  /* dépenses par poste budgétaire, rubrique ou service à fin du mois de l'arrêté : prévisions = budget de la version, engagements = liquidations + engagements en cours */
   function cmData(base, ver, grp) {
-    var restore = scenarioApplyFor('Entreprise', base, ver), rows = [], keyOf = grp === 'ent' ? function (r) { return r.ent; } : (grp === 'ligne' ? function (r) { return r.c + ' — ' + r.l; } : function (r) { return r.rub; });
-    try {
-      uniq(EXEC.map(keyOf)).forEach(function (k) {
-        var g = EXEC.filter(function (r) { return keyOf(r) === k; }), rev = g.reduce(function (a, r) { return a + r.rev; }, 0), liq = g.reduce(function (a, r) { return a + r.real; }, 0), pay = g.reduce(function (a, r) { return a + (r.pay || 0); }, 0), eng = g.reduce(function (a, r) { return a + engOf(r.c); }, 0) + liq;
-        rows.push({ k: k, rev: rev, eng: eng, liq: liq, pay: pay, rl: eng - liq, rp: liq - pay });
-      });
-    } finally { restore(); }
-    return rows;
+    return rpAxe({ b: base, ver: ver, axe: grp, base: 'max', upto: +CADM.arret.slice(5, 7) }).it.map(function (z) { var eng = Math.round(z.re + z.ec); return { k: z.lib, rev: z.an, eng: eng, liq: z.re, pay: z.pa, rl: eng - z.re, rp: z.re - z.pa }; });
   }
   function cmSum(rows, k) { return rows.reduce(function (a, r) { return a + r[k]; }, 0); }
   function cmRecData() {
@@ -15305,8 +15318,7 @@ var EXEC_REC = [
     if (!dv.some(function (o) { return o[0] === CADM.ver; })) CADM.ver = dv[0][0];
     if (!rv.some(function (o) { return o[0] === CADM.recVer; })) CADM.recVer = rv[0][0];
     var lab = function (opts, k) { var o = opts.filter(function (x) { return x[0] === k; })[0]; return o ? o[1].split(' — ')[0] + (/dernière/.test(o[1]) ? ' (dernière)' : '') : '—'; };
-    var GL = { rub: 'par rubrique', ent: 'par entité', ligne: 'par ligne' };
-    var sum = 'Dépenses ' + CADM.bud + ' (' + lab(dv, CADM.ver) + ') · recettes ' + CADM.rec + ' (' + lab(rv, CADM.recVer) + ') · arrêté au ' + isoToFr(CADM.arret) + ' · ' + GL[CADM.grp] + (CADM.cmp ? ' · comparé à ' + CADM.cmp : '');
+    var sum = 'Dépenses ' + CADM.bud + ' (' + lab(dv, CADM.ver) + ') · recettes ' + CADM.rec + ' (' + lab(rv, CADM.recVer) + ') · arrêté au ' + isoToFr(CADM.arret) + ' · ' + RP_AXE.filter(function (g) { return g[0] === CADM.grp; })[0][1].toLowerCase() + (CADM.cmp ? ' · comparé à ' + CADM.cmp : '');
     if (CADM.gen) {
       el.innerHTML = '<div class="rpbud-sum"><span><strong>Paramètres :</strong> ' + escH(sum) + '</span><button type="button" class="btn small" id="cad-modif">Modifier les paramètres</button></div>';
       document.getElementById('cad-modif').addEventListener('click', function () { CADM.gen = false; cadmRender(); });
@@ -15321,7 +15333,7 @@ var EXEC_REC = [
     h += fld('Budget de recettes', 'cad-rec', rb.map(function (b) { return '<option value="' + b.code + '"' + (b.code === CADM.rec ? ' selected' : '') + '>' + escH(b.code + ' — ' + b.lib + ' (' + b.st + ')') + '</option>'; }).join(''));
     h += fld('Version des recettes', 'cad-recv', opts(rv, CADM.recVer), 'Par défaut : la dernière version.');
     h += '<div class="rpbud-fld"><label for="cad-ar">Arrêté des comptes au</label><input class="field" type="date" id="cad-ar" value="' + CADM.arret + '"><div class="rpbud-hint" style="margin-top:4px">Avant le 31/12, le compte reste un projet non figé.</div></div>';
-    h += fld('Regroupement des dépenses', 'cad-grp', opts([['rub', 'Par rubrique'], ['ent', 'Par entité'], ['ligne', 'Par ligne budgétaire']], CADM.grp));
+    h += fld('Regroupement des dépenses', 'cad-grp', opts(RP_AXE, CADM.grp));
     h += fld('Comparer aussi avec', 'cad-cmp', '<option value="">Aucun autre budget</option>' + db.filter(function (b) { return b.code !== CADM.bud; }).map(function (b) { return '<option value="' + b.code + '"' + (b.code === CADM.cmp ? ' selected' : '') + '>' + escH(b.code + ' — ' + b.lib) + '</option>'; }).join(''), 'Ses prévisions sont comparées aux mêmes réalisations.');
     h += '</div><div class="rpbud-go"><button type="button" class="btn primary" id="cad-go">Consulter</button></div>';
     el.innerHTML = h;
@@ -15347,14 +15359,13 @@ var EXEC_REC = [
     info.textContent = fr ? 'Bilan d’exécution figé : version ' + CADM.versions[0].v + ' du ' + CADM.versions[0].on + ', envoyée en signature SoftSign.' : 'Projet · non figé' + (partial ? ' — arrêté au ' + isoToFr(CADM.arret) + ', avant la fin de l’exercice' : '') + '. Taux d’exécution = liquidations ÷ prévisions définitives, calculé à partir des données importées ou synchronisées.';
     document.getElementById('cad-k').innerHTML = [['Prévisions définitives', fmt(T.rev) + ' MGA', 'version retenue du budget'], ['Engagements', fmt(T.eng) + ' MGA', (T.rev ? pctf(T.eng / T.rev) : '—') + ' des prévisions'], ['Liquidations', fmt(T.liq) + ' MGA', (T.rev ? pctf(T.liq / T.rev) : '—') + ' des prévisions'], ['Paiements', fmt(T.pay) + ' MGA', 'selon les décaissements importés'], ['Taux d’exécution', T.rev ? pctf(T.liq / T.rev) : '—', 'liquidations ÷ prévisions']].map(function (x) { return '<div class="kpi"><div class="l">' + x[0] + '</div><div class="v">' + x[1] + '</div><div class="s">' + x[2] + '</div></div>'; }).join('');
     // dépenses
-    var cols = ['Rubrique, entité ou ligne', 'Prévisions définitives'].concat(cmp ? ['Prévisions ' + CADM.cmp] : []).concat(['Engagements', 'Liquidations', 'Paiements', 'Restes à liquider', 'Restes à payer', 'Taux d’exécution']).concat(cmp ? ['Taux ' + CADM.cmp] : []);
+    var cols = [BMO_K[CADM.grp].col, 'Prévisions définitives'].concat(cmp ? ['Prévisions ' + CADM.cmp] : []).concat(['Engagements', 'Liquidations', 'Paiements', 'Restes à liquider', 'Restes à payer', 'Taux d’exécution']).concat(cmp ? ['Taux ' + CADM.cmp] : []);
     document.getElementById('cad-h1').innerHTML = cols.map(function (t, i) { return '<th' + (i ? ' class="num"' : '') + '>' + escH(t) + '</th>'; }).join('');
     function drow(r, c, b) { return '<tr' + (b ? ' class="rub"' : '') + '><td class="name">' + escH(r.k) + '</td><td class="num">' + fmt(r.rev) + '</td>' + (cmp ? '<td class="num">' + fmt(c.rev) + '</td>' : '') + '<td class="num">' + fmt(r.eng) + '</td><td class="num">' + fmt(r.liq) + '</td><td class="num">' + fmt(r.pay) + '</td><td class="num">' + fmt(r.rl) + '</td><td class="num">' + fmt(r.rp) + '</td><td class="num">' + (r.rev ? pctf(r.liq / r.rev) : '—') + '</td>' + (cmp ? '<td class="num">' + (c.rev ? pctf(r.liq / c.rev) : '—') + '</td>' : '') + '</tr>'; }
     var cmpMap = {}; if (cmp) cmp.forEach(function (c) { cmpMap[c.k] = c; });
     document.getElementById('cad-b1').innerHTML = rows.map(function (r) { return drow(r, cmpMap[r.k] || { rev: 0 }); }).join('');
     document.getElementById('cad-f1').innerHTML = '<td>Total des dépenses</td><td class="num">' + fmt(T.rev) + '</td>' + (cmp ? '<td class="num">' + fmt(cmSum(cmp, 'rev')) + '</td>' : '') + '<td class="num">' + fmt(T.eng) + '</td><td class="num">' + fmt(T.liq) + '</td><td class="num">' + fmt(T.pay) + '</td><td class="num">' + fmt(T.rl) + '</td><td class="num">' + fmt(T.rp) + '</td><td class="num">' + (T.rev ? pctf(T.liq / T.rev) : '—') + '</td>' + (cmp ? '<td class="num">' + (cmSum(cmp, 'rev') ? pctf(T.liq / cmSum(cmp, 'rev')) : '—') + '</td>' : '');
-    var miss = EXEC.filter(function (r) { return r.pay == null; }).map(function (r) { return r.c; });
-    document.getElementById('cad-n1').textContent = 'Engagements = engagements en cours + liquidations · mandats émis assimilés aux liquidations (chaîne native non activée)' + (miss.length ? ' · décaissements non importés pour la ligne ' + miss.join(', ') : '');
+    document.getElementById('cad-n1').textContent = 'Engagements = engagements en cours + liquidations · liquidations = charges réalisées, paiements = paiements comptabilisés, importés jusqu’à fin ' + PERS_MOIS[+CADM.arret.slice(5, 7) - 1] + ' · ' + BMO_K[CADM.grp].aide;
     // recettes
     document.getElementById('cad-b2').innerHTML = rec.map(function (r) { return '<tr><td class="name">' + escH(r.k) + '</td><td class="num">' + fmt(r.prev) + '</td><td class="num">' + fmt(r.tit) + '</td><td class="num">' + fmt(r.rec) + '</td><td class="num' + (r.rar < 0 ? ' neg' : '') + '">' + fmt(r.rar) + '</td><td class="num">' + (r.tit ? pctf(r.rec / r.tit) : '—') + '</td></tr>'; }).join('');
     document.getElementById('cad-f2').innerHTML = '<td>Total des recettes</td><td class="num">' + fmt(RT.prev) + '</td><td class="num">' + fmt(RT.tit) + '</td><td class="num">' + fmt(RT.rec) + '</td><td class="num">' + fmt(RT.rar) + '</td><td class="num">' + (RT.tit ? pctf(RT.rec / RT.tit) : '—') + '</td>';
@@ -15376,7 +15387,6 @@ var EXEC_REC = [
     h5 += op('2 · Engagements non soldés', pl(eng.length, 'engagement') + ' en cours, soit ' + fmt(engAmt) + ' MGA à annuler ou reporter.' + (O.rep ? ' Décision : ' + (O.rep === 'annule' ? 'annulation' : 'report sur l’exercice suivant') + '.' : ''), chip(O.rep ? 'ok' : 'warn', O.rep ? 'Fait' : 'À faire') + ' ' + chip('neutral', 'Bloquant'), O.rep ? '' : '<select class="field" id="cad-o2s" style="height:32px;width:170px"><option value="reporte">Reporter</option><option value="annule">Annuler</option></select> <button class="btn small" id="cad-o2"' + dis + '>Appliquer</button>');
     h5 += op('3 · Concordance avec le compte de gestion', 'Aucun écart avec la comptabilité de l’agent comptable (confirmation à recueillir).', chip(O.concord ? 'ok' : 'warn', O.concord ? 'Confirmée' : 'À confirmer') + ' ' + chip('neutral', 'Réserve'), O.concord ? '' : '<button class="btn small" id="cad-o3"' + dis + '>Confirmer la concordance</button>');
     var warns = [];
-    if (miss.length) warns.push('décaissements non importés pour la ligne ' + miss.join(', '));
     if (rc && rc.date < CADM.arret) warns.push('relevé bancaire manquant après le ' + isoToFr(rc.date) + ' (' + rc.acc + ')');
     if (nna) warns.push(pl(nna, 'mouvement bancaire') + ' à affecter');
     if (!recov || recov < CADM.arret) warns.push('réalisations synchronisées ' + (recov ? 'jusqu’au ' + isoToFr(recov) : 'absentes'));
@@ -18630,8 +18640,8 @@ var EXEC_REC = [
   document.getElementById('cf-print').addEventListener('click', function () { var m = document.getElementById('cf-msg'); m.hidden = false; m.style.background = 'var(--info-bg)'; m.style.color = '#2E427B'; m.textContent = 'Impression lancée : paramètres en en-tête, graphique de trésorerie et tableau mensuel.'; });
 
   /* ---------- Comparaison de versions ---------- */
-  var VC = { prof: 'Entreprise', bud: null, a: null, b: null, grp: 'ligne', gen: false, out: null };
-  var VC_GRP = { 'Entreprise': [['ligne', 'Par ligne'], ['rub', 'Par rubrique'], ['ent', 'Par entité']], 'Projet / Programme': [['act', 'Par activité'], ['comp', 'Par composante']], 'Entité publique': [] };
+  var VC = { prof: 'Entreprise', bud: null, a: null, b: null, grp: 'bpos', gen: false, out: null };
+  var VC_GRP = { 'Entreprise': RP_AXE, 'Projet / Programme': [['act', 'Par activité'], ['comp', 'Par composante']], 'Entité publique': [] };
   function vcBudgets(prof) { return (BUDGETS || []).filter(function (b) { return b.prof === prof; }); }
   function vcBud() { return budByCode(VC.bud) || refBud(VC.prof); }
   function vcPickDefaults() { var o = verOptionsFor(VC.prof, vcBud()); VC.b = o[0][0]; VC.a = (o[1] || o[0])[0]; }
@@ -18653,7 +18663,8 @@ var EXEC_REC = [
     document.getElementById('vc-exp').disabled = !(VC.gen && !one && ACCESS[ACC].exp); document.getElementById('vc-print').disabled = !(VC.gen && !one);
     if (VC.gen && !one) vcCompute();
   }
-  function vcEntMap(b, ver, level) { var restore = scenarioApplyFor('Entreprise', b, ver), m = {}, order = []; try { groupsBy(level, 1).forEach(function (g) { m[g.label] = g.rev; order.push(g.label); }); } finally { restore(); } return { m: m, order: order }; }
+  /* budget de chaque poste budgétaire, rubrique ou service dans une version (Budgets annuels, budget max) */
+  function vcEntMap(b, ver, level) { var m = {}, order = []; rpAxe({ b: b, ver: ver, axe: level, base: 'max' }).it.forEach(function (z) { if (z.nr) return; m[z.lib] = z.an; order.push(z.lib); }); return { m: m, order: order }; }
   function vcPtMap(ver, level) {
     var v = PT.versions.filter(function (x) { return String(x.v) === String(ver); })[0], m = {}, order = [];
     v.acts.forEach(function (a) { var k = level === 'comp' ? ((PT_COMPS.filter(function (c) { return c.id === compOf(a); })[0] || {}).lib || 'Sans composante') : a.c + ' — ' + a.l; if (!(k in m)) { m[k] = 0; order.push(k); } m[k] += costOf(a); });
