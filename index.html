@@ -448,7 +448,6 @@
   .sub button { height: 40px; min-height: 40px; padding: 0 16px 0 52px; font: 500 14px var(--font-sans); color: rgba(255,255,255,.7); }
   .sub button:hover { color: #fff; background: rgba(255,255,255,.06); }
   .sub button.on { color: #fff; font-weight: 600; background: rgba(255,255,255,.08); box-shadow: inset 3px 0 0 var(--gold-300); }
-  .sub button.sub2 { padding: 0 8px 0 64px; font-size: 13px; }
   .ent-off { display: none !important; }
   .collapse { min-height: 44px; height: auto; color: rgba(255,255,255,.6); font-size: 12px; border-top: 1px solid rgba(255,255,255,.08); padding: 0 20px; gap: 10px; }
   .collapse:hover { color: #fff; }
@@ -2065,9 +2064,9 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
           <button data-go="exe" title="Budget par poste budgétaire, par rubrique ou par service comparé au réalisé" style="display:none">Réalisation</button>
           <button data-go="cvu" title="Vue d’ensemble du cadre" style="display:none">Vue d’ensemble du cadre</button>
           <button data-go="bex" title="Budget d’exploitation par type de dépense et par direction" style="display:none">Budget d’exploitation</button>
-          <button class="sub2" data-go="bpos" title="Budget par poste budgétaire réparti sur 12 mois" style="display:none">Budget par Poste Budgétaire</button>
-          <button class="sub2" data-go="brub" title="Budget par rubrique réparti sur 12 mois" style="display:none">Budget par rubrique</button>
-          <button class="sub2" data-go="bsrv" title="Budget par service réparti sur 12 mois" style="display:none">Budget par Service</button>
+          <button data-go="bpos" title="Budget par poste budgétaire réparti sur 12 mois" style="display:none">Budget par Poste Budgétaire</button>
+          <button data-go="brub" title="Budget par rubrique réparti sur 12 mois" style="display:none">Budget par rubrique</button>
+          <button data-go="bsrv" title="Budget par service réparti sur 12 mois" style="display:none">Budget par Service</button>
           <button data-go="chn" title="De l’objectif à la réalisation" style="display:none">Du cadrage à la réalisation</button>
           <button data-go="crea" title="Factures clients, retards et paiements" style="display:none">Encaissements et créances</button>
         </div>
@@ -7084,9 +7083,9 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
     serv: ['Cadre de l’entreprise', 'Service'],
     chn: ['Analyses', 'Du cadrage à la réalisation'],
     bex: ['Budgets annuels', 'Budget d’exploitation'],
-    bpos: ['Budget d’exploitation', 'Budget par Poste Budgétaire'],
-    brub: ['Budget d’exploitation', 'Budget par rubrique'],
-    bsrv: ['Budget d’exploitation', 'Budget par Service'],
+    bpos: ['Budgets annuels', 'Budget par Poste Budgétaire'],
+    brub: ['Budgets annuels', 'Budget par rubrique'],
+    bsrv: ['Budgets annuels', 'Budget par Service'],
     cvu: ['Cadre de l’entreprise', 'Vue d’ensemble'],
     ccom: ['Cadre de l’entreprise', 'Charges communes'],
     repc: ['Cadre de l’entreprise', 'Répartition des charges'],
@@ -15505,12 +15504,12 @@ var EXEC_REC = [
       var putE = function (gid, list) { var sub = document.querySelector('#' + gid + ' > .sub'); list.forEach(function (e) { var b = document.querySelector('.sub button[data-go="' + e[0] + '"]'); if (!b) return; sub.appendChild(b); if (e[1]) navSetBtn(b, e[1], e[2]); }); };
       putE('g-pcadre', [['cvu', 'Vue d’ensemble', 'Les étapes du cadre, à quoi elles servent et où elles en sont'], ['typc', 'Postes budgétaires', 'Les postes du budget, produits et charges : responsable, plan, comptes, répartition et fourchette de budget'], ['rub', 'Rubrique', 'Les rubriques de l’exercice : compte général, intitulé, produits ou charges, budget min et max'], ['serv', 'Service', 'Les services de l’exercice : compte analytique, intitulé, produits ou charges, budget min et max'], ['hypo', 'Hypothèses économiques', 'Inflation, salaires, taux de change, délais de paiement']]);
       putE('g-budgets', [['camp', 'Campagnes'], ['collecte', 'Collecte'], ['conso', 'Consolidation'], ['arb', 'Validation']]);
-      putE('g-plan', [['bex', 'Budget d’exploitation', 'Budget d’exploitation par type de dépense et par direction'], ['bpos'], ['brub'], ['bsrv'], ['perso', 'Plan des salaires', 'Plan de rémunération tenu par les Ressources Humaines'], ['inv', 'Plan d’investissement'], ['fina', 'Financement', 'Emprunts, intérêts et trésorerie de départ'], ['scen', 'Simulations', 'Simulations : scénarios prudent, central et optimiste'], ['revis', 'Révisions'], ['clot', 'Report et clôture', 'Report et clôture de l’exercice']]);
+      putE('g-plan', [['bpos'], ['brub'], ['bsrv'], ['perso', 'Plan des salaires', 'Plan de rémunération tenu par les Ressources Humaines'], ['inv', 'Plan d’investissement'], ['fina', 'Financement', 'Emprunts, intérêts et trésorerie de départ'], ['scen', 'Simulations', 'Simulations : scénarios prudent, central et optimiste'], ['revis', 'Révisions'], ['clot', 'Report et clôture', 'Report et clôture de l’exercice']]);
       putE('g-etats', [['etcr', 'Compte de résultat'], ['etbi', 'Bilan'], ['etfl', 'Flux de trésorerie'], ['etra', 'Ratios et rentabilité']]);
       putE('g-suivi', [['exe', 'Réalisation'], ['engage', 'Engagements'], ['real', 'Charges réalisées'], ['decaiss', 'Décaissements'], ['crea', 'Encaissements et créances']]);
       putE('g-rapports', [['chn', 'Du cadrage à la réalisation'], ['ddir'], ['ecarts', 'Analyse des écarts'], ['roll'], ['pluri'], ['alertes'], ['rapports', 'Rapports et exports', 'États à éditer, exports, comparaison de versions et bilan d’exécution']]);
       putE('g-params', [['regime', 'Général', 'Profil, mode de gestion et modules'], ['orga', 'Organisation', 'Directions, services et centres de responsabilité'], ['roles'], ['usr'], ['notifcfg', 'Notifications et échéances'], ['ctrl', 'Alertes et dépassements', 'Alertes et dépassements']]);
-      navSetGroup(document.getElementById('g-pcadre'), 'Cadre de l’entreprise', 'Lettre de cadrage, cadre budgétaire et clés de répartition'); navSetGroup(document.getElementById('g-plan'), 'Budgets annuels', 'Budget d’exploitation, masse salariale, investissements, financement, simulations, révisions et clôture'); navSetGroup(document.getElementById('g-etats'), 'États financiers prévisionnels', 'Compte de résultat, bilan, flux de trésorerie et ratios');
+      navSetGroup(document.getElementById('g-pcadre'), 'Cadre de l’entreprise', 'Lettre de cadrage, cadre budgétaire et clés de répartition'); navSetGroup(document.getElementById('g-plan'), 'Budgets annuels', 'Budgets par poste budgétaire, par rubrique et par service, masse salariale, investissements, financement, simulations, révisions et clôture'); navSetGroup(document.getElementById('g-etats'), 'États financiers prévisionnels', 'Compte de résultat, bilan, flux de trésorerie et ratios');
       var gTr = document.getElementById('g-treso'); if (gTr) gTr.style.display = 'none';
     }
     if (code !== 'prj') return;
@@ -15616,7 +15615,7 @@ var EXEC_REC = [
     if (code !== 'prj') regSetVis('#g-params .sub button[data-go="circuits"]', circ && adv);
     var indB = document.getElementById('cs-ind-add'); if (indB) indB.style.display = code === 'ent' ? 'none' : '';
     /* Entreprise : écrans regroupés sous une autre entrée (onglets) ou intégrés ailleurs */
-    regSetVis('.sub button[data-go="clot"], .sub button[data-go="serv"], .sub button[data-go="hypo"], .sub button[data-go="typc"], .sub button[data-go="rub"], .sub button[data-go="cvu"], .sub button[data-go="bex"], .sub button[data-go="bpos"], .sub button[data-go="brub"], .sub button[data-go="bsrv"], .sub button[data-go="exe"], .sub button[data-go="chn"]', code === 'ent'); regSetVis('.sub button[data-go="repc"], .sub button[data-go="cash"], .sub button[data-go="encaiss"]', false); regSetVis('.sub button[data-go="etcr"], .sub button[data-go="etbi"], .sub button[data-go="crea"]', code === 'ent'); regSetVis('.sub button[data-go="fina"], .sub button[data-go="etfl"], .sub button[data-go="etra"]', code === 'ent' && adv);
+    regSetVis('.sub button[data-go="clot"], .sub button[data-go="serv"], .sub button[data-go="hypo"], .sub button[data-go="typc"], .sub button[data-go="rub"], .sub button[data-go="cvu"], .sub button[data-go="bpos"], .sub button[data-go="brub"], .sub button[data-go="bsrv"], .sub button[data-go="exe"], .sub button[data-go="chn"]', code === 'ent'); regSetVis('.sub button[data-go="repc"], .sub button[data-go="cash"], .sub button[data-go="encaiss"]', false); regSetVis('.sub button[data-go="etcr"], .sub button[data-go="etbi"], .sub button[data-go="crea"]', code === 'ent'); regSetVis('.sub button[data-go="fina"], .sub button[data-go="etfl"], .sub button[data-go="etra"]', code === 'ent' && adv);
     var invLink = document.getElementById('inv-link'); if (invLink && invLink.closest('label')) invLink.closest('label').hidden = code === 'ent';
     if (code === 'ent') { regSetVis('.sub button[data-go="dispo"], .sub button[data-go="prev"], .sub button[data-go="bkdec"], .sub button[data-go="bkdvr"], .sub button[data-go="vcmp"], .sub button[data-go="cadm"], .sub button[data-go="exports"], .sub button[data-go="appr"], .sub button[data-go="trev"], .sub button[data-go="rclot"], .sub button[data-go="params"], .sub button[data-go="droits"], .sub button[data-go="audit"], .sub button[data-go="corresp"], .sub button[data-go="interfaces"], .sub button[data-go="circuits"]', false); regSetVis('.sub button[data-go="conso"]', adv && cfg.mods.elab !== false); regSetVis('.sub button[data-go="bud"]', false); } else { regSetVis('.sub button[data-go="bud"]', true); }
   }
@@ -20044,7 +20043,7 @@ var EXEC_REC = [
           { key: 'g-pcadre', label: 'Cadre de l’entreprise', kids: [['cvu', 'Vue d’ensemble', 'elab'], ['typc', 'Postes budgétaires', 'elab'], ['rub', 'Rubrique', 'elab'], ['serv', 'Service', 'elab'], ['hypo', 'Hypothèses économiques', 'elab']] },
           { key: 'g-atr', label: 'Atterrissage', kids: [['atr', 'Atterrissage de l’exercice', 'ana']] },
           { key: 'g-budgets', label: 'Élaboration', kids: [['camp', 'Campagnes', 'elab'], ['collecte', 'Collecte', 'elab'], ['conso', 'Consolidation', 'elab'], ['arb', 'Validation', 'elab']] },
-          { key: 'g-plan', label: 'Budgets annuels', kids: [['bex', 'Budget d’exploitation', 'elab'], ['bpos', 'Budget par Poste Budgétaire', 'elab'], ['brub', 'Budget par rubrique', 'elab'], ['bsrv', 'Budget par Service', 'elab'], ['perso', 'Plan des salaires', 'elab'], ['inv', 'Plan d’investissement', 'elab'], ['fina', 'Financement', 'elab'], ['scen', 'Simulations', 'elab'], ['revis', 'Révisions', 'elab'], ['clot', 'Report et clôture', 'elab']] },
+          { key: 'g-plan', label: 'Budgets annuels', kids: [['bpos', 'Budget par Poste Budgétaire', 'elab'], ['brub', 'Budget par rubrique', 'elab'], ['bsrv', 'Budget par Service', 'elab'], ['perso', 'Plan des salaires', 'elab'], ['inv', 'Plan d’investissement', 'elab'], ['fina', 'Financement', 'elab'], ['scen', 'Simulations', 'elab'], ['revis', 'Révisions', 'elab'], ['clot', 'Report et clôture', 'elab']] },
           { key: 'g-etats', label: 'États financiers prévisionnels', kids: [['etcr', 'Compte de résultat', 'ana'], ['etbi', 'Bilan', 'ana'], ['etfl', 'Flux de trésorerie', 'ana'], ['etra', 'Ratios et rentabilité', 'ana']] },
           { key: 'g-suivi', label: 'Exécution', kids: [['exe', 'Réalisation', 'ecr'], ['engage', 'Engagements', 'ecr'], ['real', 'Charges réalisées', 'ecr'], ['decaiss', 'Décaissements', 'ecr'], ['crea', 'Encaissements et créances', 'ecr']] },
           { key: 'g-rapports', label: 'Analyses', kids: [['chn', 'Du cadrage à la réalisation', 'ana'], ['ddir', 'Tableau de bord', 'ana'], ['ecarts', 'Analyse des écarts', 'ana'], ['roll', 'Prévisions glissantes', 'ana'], ['pluri', 'Suivi pluriannuel', 'ana'], ['alertes', 'Alertes', 'ana'], ['rapports', 'Rapports et exports', 'ana']] },
