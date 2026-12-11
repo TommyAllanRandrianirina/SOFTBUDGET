@@ -7230,6 +7230,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
     if (name === 'arb' || name === 'valid') openPtab('v-attente');
     if ((name === 'real' || name === 'engage' || name === 'decaiss' || name === 'encaiss') && typeof setImpKind === 'function') setImpKind(name);
     if (name === 'vcmp' && typeof vcRender === 'function') vcRender();
+    if (name === 'exports' && typeof renderExports === 'function') renderExports();
     if (name === 'pluri' && typeof plRender === 'function') plRender();
     if (name === 'cash' && typeof cfRender === 'function') cfRender();
     if (name === 'bkacc' && typeof bkaRender === 'function') bkaRender();
@@ -14542,8 +14543,9 @@ var EXEC_REC = [
   };
   var ACC = 'admin';
   var EXPLOG = [
-    { on: '30/09/2026 17:45', rep: 'Budget par rubrique et ligne', fmt: 'Excel (.xlsx)', fil: 'Toutes les entités', n: 10, by: ME, st: 'Terminé' },
-    { on: '12/10/2026 09:20', rep: 'État des contributions', fmt: 'PDF', fil: 'Statut : tous', n: 6, by: 'RAKOTO Hanta', st: 'Terminé' }
+    { on: '05/11/2026 10:05', rep: 'Disponibilités et indicateurs d’exécution', fmt: 'Excel (.xls)', fil: 'Par : Service · Budget max · Arrêté à fin octobre 2026', n: 8, by: 'RAKOTO Hanta', st: 'Terminé', pr: 'Entreprise' },
+    { on: '30/09/2026 17:45', rep: 'Budget par rubrique', fmt: 'Excel (.xlsx)', fil: 'Budget : BUD-2026-001 · version 2 — révisée (dernière) · budget max', n: 7, by: ME, st: 'Terminé', pr: 'Entreprise' },
+    { on: '12/10/2026 09:20', rep: 'État des contributions', fmt: 'PDF', fil: 'Statut : tous', n: 6, by: 'RAKOTO Hanta', st: 'Terminé', pr: 'Projet / Programme' }
   ];
   var BUDGETS = [
     { code: 'BUD-2026-001', lib: 'Budget général 2026', prof: 'Entreprise', ex: '2026', amt: 4850000000, st: 'Approuvé' },
@@ -14692,6 +14694,51 @@ var EXEC_REC = [
       /* type de budget révisé (poste budgétaire, rubrique ou service ; ligne budgétaire pour les révisions antérieures) et éléments modifiés, comme dans Révisions */
       var rows = REVS.map(function (rv) { return { c: [rv.code, rv.type, rv.axe ? BMO_K[rv.axe].col : 'Ligne budgétaire', rv.lines.map(function (l) { return l.k ? rrOld(rv, l).lib : l.c; }).join(', '), rv.motif, rv.by, rv.on, rrNet(rv), rrStLabel(rv.st)] }; });
       return { cols: [['Code', 0], ['Type de révision', 0], ['Type de budget', 0], ['Éléments révisés', 0], ['Motif', 0], ['Auteur', 0], ['Date', 0], ['Variation nette', 1], ['Statut', 0]], rows: rows, tot: null, chk: null };
+    } },
+    { id: 'r15', n: 'Atterrissage de l’exercice', pr: ['Entreprise'], fl: ['per', 'axe', 'base'], pdf: true, build: function (f) {
+      /* atterrissage = réalisé à fin de période + mois restants saisis dans Budgets annuels, comparé à la fourchette (comme l'écran Atterrissage) */
+      var X = rpAxe({ ver: f.ver, axe: f.axe, base: f.base, upto: rpUpto(f) }), tot = ['Total', '', '', 0, 0, 0, 0, 0, ''];
+      var rows = X.it.map(function (z) {
+        var fin = z.m.slice(X.upto).reduce(function (a, v) { return a + v; }, 0), at = Math.round(z.re + fin), r = bmoRange(z, at), c = [z.mn == null ? '—' : z.mn, z.mx == null ? '—' : z.mx, z.an, z.re, fin, at, at - z.an];
+        [3, 4, 5, 6, 7].forEach(function (i) { tot[i] += c[i - 1]; });
+        return rpLine(z, c.concat([r ? r[1] : (z.an ? (at > z.an ? 'Au-dessus du budget' : 'Dans le budget') : 'Sans fourchette')]));
+      });
+      return { cols: [[X.K.col, 0], ['Budget min', 1], ['Budget max', 1], ['Budget retenu', 1], ['Réalisé à date', 1], ['Mois restants', 1], ['Atterrissage', 1], ['Écart au budget', 1], ['Situation', 0]], rows: rows, tot: tot, chk: null, note: 'Atterrissage : réalisé jusqu’à fin ' + PERS_MOIS[X.upto - 1] + ' plus les mois restants saisis dans Budgets annuels › Budget ' + X.K.titre + '. ' + rpArr(X.upto) };
+    } },
+    { id: 'r16', n: 'Fourchettes min-max', pr: ['Entreprise'], fl: ['axe'], pdf: true, build: function (f) {
+      /* chaque élément doit atterrir entre son budget min et son budget max ; les éléments hors fourchette passent en premier (comme Du cadrage à la réalisation) */
+      var X = rpAxe({ ver: f.ver, axe: f.axe, base: 'max' }), vide = !X.it.some(function (z) { return z.re; });
+      var rows = X.it.filter(function (z) { return !z.nr; }).map(function (z) {
+        var at = vide ? z.an : Math.round(z.re + z.m.slice(X.upto).reduce(function (a, v) { return a + v; }, 0)), r = bmoRange(z, at);
+        return { lv: !r ? 1 : (r[0] === 'b-ok' ? 2 : 0), c: [z.lib, z.mn == null ? '—' : z.mn, z.mx == null ? '—' : z.mx, vide ? '—' : z.re, at, r ? r[1] : 'Sans fourchette'], s: z.s };
+      }).sort(function (p, q) { return p.lv - q.lv; });
+      return { cols: [[X.K.col, 0], ['Budget min', 1], ['Budget max', 1], ['Réalisé à date', 1], ['Atterrissage', 1], ['Constat', 0]], rows: rows, tot: null, chk: null, note: (vide ? 'Sans réalisé pour l’exercice ' + X.ex + ', c’est le budget saisi qui est contrôlé' : 'Atterrissage : réalisé à fin ' + PERS_MOIS[X.upto - 1] + ' plus les mois restants saisis dans Budgets annuels') + ' (base : budget max).' };
+    } },
+    { id: 'r17', n: 'Prévisions glissantes', pr: ['Entreprise'], fl: ['axe', 'base'], pdf: true, build: function (f) {
+      /* même calcul que l'écran Prévisions glissantes (arrêté, méthode et croissance choisis sur l'écran), sur les charges de l'exercice 2026 */
+      var arr = ROLLV.arr, X = rpAxe({ b: refBud('Entreprise'), ver: f.ver, axe: f.axe, base: f.base, upto: arr }), B27 = {}, T = [0, 0, 0, 0, 0];
+      bmoOf(X.K, '2027', f.base).forEach(function (o) { B27[o.r.cpt] = o.m; });
+      var pc = function (e, bg) { return bg ? (e >= 0 ? '+' : '') + cadrDec(e / bg * 100) + ' %' : '—'; };
+      var rows = X.it.map(function (z) {
+        var bud = function (x) { return x <= 12 ? z.m[x - 1] : ((B27[z.cpt] || [])[x - 13] || 0); }, pd = z.m.slice(0, arr).reduce(function (a, v) { return a + v; }, 0), last3 = 0, cf = pd ? z.re / pd : 1, f12 = 0, b12 = 0, fc26 = z.re, m, k;
+        for (m = arr - 2; m <= arr; m++) last3 += z.rm[m - 1];
+        for (k = 1; k <= 12; k++) { var ab = arr + k, bm = bud(ab), v = Math.round(ROLLV.meth === 'rythme' ? last3 / 3 * (1 + ROLLV.g / 100 * k / 12) : (ROLLV.meth === 'conso' ? bm * cf : bm)); f12 += v; b12 += bm; if (ab <= 12) fc26 += v; }
+        fc26 = Math.round(fc26); T[0] += z.re; T[1] += z.an; T[2] += fc26; T[3] += f12; T[4] += b12;
+        return rpLine(z, [z.re, z.an, fc26, pc(fc26 - z.an, z.an), f12, b12, pc(f12 - b12, b12)]);
+      });
+      return { cols: [[X.K.col, 0], ['Réalisé à l’arrêté', 1], ['Budget 2026', 1], ['Prévision fin 2026', 1], ['Écart', 1], ['Prévision 12 mois', 1], ['Budget 12 mois', 1], ['Écart 12 mois', 1]], rows: rows, tot: ['Total', T[0], T[1], T[2], pc(T[2] - T[1], T[1]), T[3], T[4], pc(T[3] - T[4], T[4])], chk: null, note: 'Arrêté à fin ' + PERS_MOIS[arr - 1] + ' 2026 · méthode : ' + { rythme: 'rythme des 3 derniers mois (croissance ' + cadrDec(ROLLV.g) + ' %)', conso: 'budget × taux de consommation observé', budget: 'budget prévu' }[ROLLV.meth] + ' (réglés dans Analyses › Prévisions glissantes) · charges.' };
+    } },
+    { id: 'r18', n: 'Simulations par scénario', pr: ['Entreprise'], fl: ['axe', 'base'], pdf: true, build: function (f) {
+      /* budget de chaque élément multiplié par le levier de chaque scénario de l'exercice des Simulations (comme l'écran Simulations) */
+      var ex = SCENV.ex, D = scenOf(ex), K = BMO_K[f.axe], L = bmoOf(K, ex, f.base), S = entSynth(ex), p = S.dm ? Math.min(S.pers / S.dm, 1) : 0, rows = [], T = {};
+      ['charges', 'produits'].forEach(function (g) {
+        var Tg = { b: 0, s: D.list.map(function () { return 0; }) }, it = L.filter(function (o) { return o.r.nat === g; });
+        it.forEach(function (o) { var lev = scenLev(K, o.r), v = D.list.map(function (s) { return Math.round(o.tot * scenFac(lev, s, p)); }); Tg.b += o.tot; v.forEach(function (m, i) { Tg.s[i] += m; }); rows.push({ c: [o.r.lib, g === 'produits' ? 'Produits' : 'Charges', SCEN_LEV[lev], o.tot].concat(v), s: RP_SENS.test(o.r.lib) }); });
+        if (it.length) rows.push({ c: ['Total des ' + g, '', '', Tg.b].concat(Tg.s), b: true });
+        T[g] = it.length ? Tg : null;
+      });
+      if (T.charges && T.produits) rows.push({ c: ['Résultat (produits − charges)', '', '', T.produits.b - T.charges.b].concat(D.list.map(function (s, i) { return T.produits.s[i] - T.charges.s[i]; })), b: true });
+      return { cols: [[K.col, 0], ['Type', 0], ['Levier', 0], ['Budget (' + (f.base === 'min' ? 'min' : 'max') + ')', 1]].concat(D.list.map(function (s) { return [s.nom + (s.id === D.ret ? ' (retenu)' : ''), 1]; })), rows: rows, tot: null, chk: null, note: 'Exercice ' + ex + ' et scénarios de Budgets annuels › Simulations. Produits : budget × volumes × prix ; personnel : budget × salaires ; autres charges : budget × inflation ; services : au prorata de la part du personnel (' + cadrDec(p * 100) + ' %).' };
     } },
     { id: 'r11', n: 'État d’exécution du PTBA', pr: ['Projet / Programme'], fl: ['per'], pdf: true, build: function (f) {
       var v = refPT(), n = perMonths(f.per);
@@ -15518,6 +15565,7 @@ var EXEC_REC = [
   }
   /* Tout export tracé dans « Exports » produit désormais un vrai fichier à partir de l'écran affiché. */
   EXPLOG.unshift = function (e) {
+    if (e && !e.pr) e.pr = names[activeCode()];
     var r = Array.prototype.unshift.apply(this, arguments);
     try { if (e && !e.noAuto) { var f = sbDeliver(e.rep, e.fmt || 'Excel', ['SoftBudget — ' + e.rep, (e.fil || '') + (e.fil ? ' · ' : '') + 'Export du ' + nowStr() + (e.by ? ' par ' + e.by : '')], sbViewTables()); if (f) e.file = f; } } catch (err) { console.error('export', err); }
     return r;
@@ -18816,10 +18864,11 @@ var EXEC_REC = [
     renderExports();
     rpMsg('Fichier généré : ' + file + ' — ' + pl(visible.length, 'ligne') + '.' + (excl ? ' ' + pl(excl, 'ligne') + ' restreinte' + (excl > 1 ? 's' : '') + ' exclue' + (excl > 1 ? 's' : '') + ' de l’export selon vos droits.' : ''), excl ? 'warn' : 'ok');
   }
+  /* chaque profil ne voit que ses propres exports */
   function renderExports() {
-    var body = document.getElementById('ex-body');
+    var body = document.getElementById('ex-body'), pn = names[activeCode()];
     body.innerHTML = '';
-    EXPLOG.forEach(function (e) {
+    EXPLOG.filter(function (e) { return !e.pr || e.pr === pn; }).forEach(function (e) {
       var tr = document.createElement('tr');
       cell(tr, e.on); cell(tr, e.rep, 'name'); cell(tr, e.fmt); cell(tr, e.fil); cell(tr, String(e.n), 'num'); cell(tr, e.by);
       var s = cell(tr, ''); s.appendChild(badge(e.st, 'b-ok'));
@@ -24560,6 +24609,11 @@ var EXEC_REC = [
     var f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
     var d = f.contentWindow.document; d.open(); d.write(doc); d.close(); setTimeout(function () { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(function () { f.remove(); }, 2500); }, 350);
   }
+  /* trace l'export d'un écran dans Rapports et exports › Exports : filtres de l'écran (axe, budget, période…) et lignes exportées ; le fichier est déjà téléchargé (noAuto) */
+  function expLog(root, opt, fmtName, n) {
+    var v = root.closest('.view'), h = v ? qa(v, 'h1').filter(function (x) { return x.offsetParent; })[0] : null, t = h ? expText(h) : opt.title, fil = v ? qa(v, 'select').filter(function (x) { return x.offsetParent && !x.closest('.gu-modal') && x.selectedIndex >= 0; }).map(function (x) { return x.options[x.selectedIndex].text; }).join(' · ') : '';
+    EXPLOG.unshift({ on: nowStr(), rep: t + (opt.only && opt.title !== t ? ' — ' + opt.title : ''), fmt: fmtName, fil: fil || '—', n: n, by: ACC === 'admin' ? ME : ACCESS[ACC].label, st: 'Terminé', noAuto: true }); renderExports();
+  }
   function expName(title) { return 'SoftBudget_' + String(title).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '_' + cadToday(); }
   function expOpen(root, opt) {
     opt = opt || {}; var v = root.closest('.view'), h1 = v && v.querySelector('.head h1'); opt.title = opt.title || (h1 ? expText(h1) : 'Export');
@@ -24575,7 +24629,7 @@ var EXEC_REC = [
     g.appendChild(guField('Contenu à exporter', sc)); g.appendChild(guField('Format', ff)); info.style.margin = '4px 0 12px'; w.appendChild(g); w.appendChild(info); w.appendChild(err);
     var ft = cvEl('div', 'form-foot'), bc = cvEl('button', 'btn', 'Annuler'), bo = cvEl('button', 'btn primary', 'Exporter'); bc.type = bo.type = 'button'; ft.appendChild(bc); ft.appendChild(bo); w.appendChild(ft); bc.addEventListener('click', guModalClose);
     bo.addEventListener('click', function () {
-      var s = sc.value, f = ff.value, nm = expName(opt.title), done = function (m) { guModalClose(); guToast(m); };
+      var s = sc.value, f = ff.value, nm = expName(opt.title), done = function (m) { guModalClose(); guToast(m); expLog(root, opt, ff.options[ff.selectedIndex].text, s === 'g' ? 0 : tabs.reduce(function (a, t) { return a + t.rows.length; }, 0)); };
       if (f === 'pdf') { expPrint(root, s, opt); done('Document prêt : choisissez « Enregistrer au format PDF » dans la fenêtre d’impression.'); }
       else if (f === 'csv') { expSave(nm + '.csv', new Blob([expCsv(tabs)], { type: 'text/csv;charset=utf-8' })); done('Fichier CSV téléchargé.'); }
       else if (f === 'xls') { expSave(nm + '.xls', new Blob([expXls(tabs, opt.title)], { type: 'application/vnd.ms-excel;charset=utf-8' })); done('Fichier Excel téléchargé.'); }
