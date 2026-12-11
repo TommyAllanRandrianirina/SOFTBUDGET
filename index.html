@@ -5673,7 +5673,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
       </section>
 
       <section class="view" id="v-scen">
-        <div class="head"><div><h1>Simulations</h1><p>Testez le budget face à plusieurs hypothèses : volumes et prix de vente, taux de marge, salaires, inflation. Le scénario central reprend le cadrage ; chacun donne son résultat prévisionnel.</p></div>
+        <div class="head"><div><h1>Simulations</h1><p>Testez le budget face à plusieurs hypothèses : volumes et prix de vente, taux de marge, salaires, inflation. Le scénario central reprend le cadrage ; chacun donne son résultat prévisionnel, au total puis par poste budgétaire, rubrique ou service.</p></div>
           <div class="actions"><button class="btn primary" id="scen-new">+ Nouveau scénario</button></div></div>
         <div class="callout" id="scen-msg" hidden style="margin-bottom:12px"></div>
         <div id="scen-body"></div>
@@ -19868,7 +19868,16 @@ var EXEC_REC = [
     { id: 'central', nom: 'Central (cadrage)', dv: 0, dp: 0, dm: 0, dsal: 0, dinfl: 0, fixe: true },
     { id: 'prudent', nom: 'Prudent', dv: -10, dp: -3, dm: -2, dsal: 1, dinfl: 3 },
     { id: 'optimiste', nom: 'Optimiste', dv: 8, dp: 2, dm: 1.5, dsal: 0, dinfl: -1 }] } };
-  var SCENV = { ex: '2027' };
+  var SCENV = { ex: '2027', axe: 'bpos', base: 'max', q: '' };
+  /* levier de chaque élément du budget : ventes (volumes × prix), salaires, inflation, ou les deux pour un service (part du personnel dans les demandes) */
+  var SCEN_LEV = { ven: 'Volumes × prix', sal: 'Salaires', inf: 'Inflation', mix: 'Salaires et inflation' };
+  function scenLev(K, r) {
+    if (r.nat === 'produits') return 'ven';
+    if (K.id === 'bpos') { var t = TYP.list.filter(function (x) { return x.id === r.cpt; })[0]; return t && t.hyp === 'sal' ? 'sal' : 'inf'; }
+    if (K.id === 'brub') return r.cpt.indexOf('64') === 0 ? 'sal' : 'inf';
+    return 'mix';
+  }
+  function scenFac(lev, s, p) { if (lev === 'ven') return (1 + s.dv / 100) * (1 + s.dp / 100); if (lev === 'sal') return 1 + s.dsal / 100; if (lev === 'inf') return 1 + s.dinfl / 100; return p * (1 + s.dsal / 100) + (1 - p) * (1 + s.dinfl / 100); }
   function scenOf(ex) { if (!SCEN[ex]) SCEN[ex] = { ret: 'central', seq: 1, list: [{ id: 'central', nom: 'Central (cadrage)', dv: 0, dp: 0, dm: 0, dsal: 0, dinfl: 0, fixe: true }] }; return SCEN[ex]; }
   /* base du budget : demandes des directions, charges de personnel et charges communes de l'exercice */
   function entSynth(ex) { var cp = camps.filter(function (k) { return k.prof === 'Entreprise' && k.ex === ex && k.st !== 'Annulée'; })[0], dm = 0; cadrDirs().forEach(function (d) { var p = cp ? cp.perims.filter(function (x) { return x.p === d.nom; })[0] : null; dm += p ? p.amt || 0 : 0; }); var cc = 0; clesOf(ex).pools.forEach(function (p) { cc += p.mt; }); return { dm: dm, pers: persTot(ex).tot, cc: cc }; }
@@ -19896,6 +19905,29 @@ var EXEC_REC = [
     rows.push(act);
     var tbl = dpMini(head, rows, D.list.map(function (s, i) { return i + 1; }), ''); tbl.querySelectorAll('tbody tr').forEach(function (tr, i) { if (i === 10) tr.style.fontWeight = '700'; });
     var x = cvEl('section', 'co-blk'); x.appendChild(cvEl('div', 'kb-h', 'Comparaison des scénarios — exercice ' + ex)); var hh = cvEl('div', 'hint', 'Chaque scénario part du cadrage, des demandes des directions et des charges communes, puis applique ses propres hypothèses.'); hh.style.marginBottom = '8px'; x.appendChild(hh); x.appendChild(tbl); b.appendChild(x);
+    scenAxe(b, ex, D);
+  }
+  /* Simulation par poste budgétaire, rubrique ou service : le budget de chaque élément (Budgets annuels) multiplié par le levier de chaque scénario */
+  function scenAxe(b, ex, D) {
+    var K = BMO_K[SCENV.axe], L = bmoOf(K, ex, SCENV.base), qn = exeNorm(SCENV.q).trim(), S = entSynth(ex), p = S.dm ? Math.min(S.pers / S.dm, 1) : 0, rows = [], T = {}, n = D.list.length;
+    var x = cvEl('section', 'co-blk'); x.appendChild(cvEl('div', 'kb-h', 'Simulation ' + K.titre + ' — exercice ' + ex));
+    var bar = cvEl('div'); bar.style.cssText = 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px';
+    bar.appendChild(guSel(Object.keys(BMO_K).map(function (k) { return [k, 'Par : ' + BMO_K[k].col]; }), SCENV.axe, function (v) { SCENV.axe = v; scenRender(); }, 'Axe'));
+    bar.appendChild(guSel(EXE_BASE, SCENV.base, function (v) { SCENV.base = v; scenRender(); }, 'Budget max ou budget min'));
+    bar.appendChild(exeQ(SCENV, scenRender, 'scen-q', 'Rechercher (intitulé, compte, levier)')); x.appendChild(bar);
+    /* une partie par type : chaque élément retenu par la recherche, puis son total */
+    ['charges', 'produits'].forEach(function (g) {
+      var Tg = { b: 0, s: D.list.map(function () { return 0; }) }, it = L.filter(function (o) { return o.r.nat === g && (!qn || exeNorm([o.r.lib, o.r.code, K.cle, g, SCEN_LEV[scenLev(K, o.r)]].join(' ')).indexOf(qn) >= 0); });
+      it.forEach(function (o) { var lev = scenLev(K, o.r), v = D.list.map(function (s) { return Math.round(o.tot * scenFac(lev, s, p)); }); Tg.b += o.tot; v.forEach(function (m, i) { Tg.s[i] += m; });
+        rows.push([exeName({ lib: o.r.lib, sub: K.cle + ' ' + o.r.code + ' · ' + (g === 'produits' ? 'Produits' : 'Charges') }), SCEN_LEV[lev], fmt(o.tot)].concat(v.map(fmt))); });
+      if (it.length) rows.push([bn('Total des ' + g), '', bn(fmt(Tg.b))].concat(Tg.s.map(function (m) { return bn(fmt(m)); })));
+      T[g] = it.length ? Tg : null;
+    });
+    if (T.charges && T.produits) rows.push([bn('Résultat (produits − charges)'), '', fmt(T.produits.b - T.charges.b)].concat(D.list.map(function (s, i) { var r = T.produits.s[i] - T.charges.s[i]; return badge(fmt(r), r >= 0 ? 'b-ok' : 'b-ko'); })));
+    var head = [K.col, 'Levier', 'Budget (' + (SCENV.base === 'min' ? 'min' : 'max') + ')'].concat(D.list.map(function (s) { return s.nom + (s.id === D.ret ? ' ✔ retenu' : ''); }));
+    var num = [2]; for (var i = 0; i < n; i++) num.push(i + 3);
+    var hh = cvEl('div', 'hint', 'Produits : budget × volumes × prix. Postes et rubriques de personnel : budget × salaires ; autres charges : budget × inflation. Services : salaires et inflation, au prorata de la part du personnel dans les demandes des directions (' + cadrDec(p * 100) + ' %). Le taux de marge agit sur la marge du tableau ci-dessus, pas sur les éléments.'); hh.style.marginBottom = '8px'; x.appendChild(hh);
+    x.appendChild(dpMini(head, rows, num, qn ? 'Aucun élément ne contient « ' + SCENV.q.trim() + ' ».' : K.vide + ' dans le Cadre de l’entreprise.')); b.appendChild(x);
   }
   function scenOpen(D, s) {
     var f = cvEl('div'), g = cvEl('div', 'fgrid'), nm = cvEl('input', 'field'), ins = {}; nm.type = 'text'; nm.value = s ? s.nom : '';
