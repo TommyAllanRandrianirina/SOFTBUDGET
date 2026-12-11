@@ -5109,7 +5109,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
           <div class="kpis" id="cad-k"></div>
           <div class="tabs" role="tablist" id="cad-tabs"></div>
           <div id="cad-p1"><div class="card" style="margin-bottom:14px"><div class="scroll"><table style="min-width:1100px"><thead><tr id="cad-h1"></tr></thead><tbody id="cad-b1"></tbody><tfoot><tr id="cad-f1"></tr></tfoot></table></div><div class="pager"><span id="cad-n1"></span><span>Montants en MGA</span></div></div></div>
-          <div id="cad-p2" hidden><div class="card" style="margin-bottom:14px"><div class="scroll"><table style="min-width:900px"><thead><tr><th>Source de recettes</th><th class="num">Prévisions</th><th class="num">Titres émis</th><th class="num">Recouvrements</th><th class="num">Restes à recouvrer</th><th class="num">Taux de recouvrement</th></tr></thead><tbody id="cad-b2"></tbody><tfoot><tr id="cad-f2"></tr></tfoot></table></div><div class="pager"><span id="cad-n2"></span><span>Montants en MGA</span></div></div></div>
+          <div id="cad-p2" hidden><div class="card" style="margin-bottom:14px"><div class="scroll"><table style="min-width:900px"><thead><tr><th>Rubrique de produits</th><th class="num">Prévisions</th><th class="num">Titres émis</th><th class="num">Recouvrements</th><th class="num">Restes à recouvrer</th><th class="num">Taux de recouvrement</th></tr></thead><tbody id="cad-b2"></tbody><tfoot><tr id="cad-f2"></tr></tfoot></table></div><div class="pager"><span id="cad-n2"></span><span>Montants en MGA</span></div></div></div>
           <div id="cad-p3" hidden><div class="panel"><h2>Résultat d’exécution budgétaire</h2><div class="body" id="cad-b3"></div></div></div>
           <div id="cad-p4" hidden><div class="panel"><h2>Trésorerie</h2><div class="body" id="cad-b4"></div></div></div>
           <div id="cad-p5" hidden>
@@ -14588,15 +14588,15 @@ var EXEC_REC = [
     (k >= n ? [] : R.slice(k - 1)).forEach(function (rv) { rv.lines.forEach(function (l) { if (l.k === axe && l.old && !out[l.c]) out[l.c] = l.old; }); });
     return out;
   }
-  /* lignes de charges d'un état par axe : budget de la version choisie (et budget initial), réalisé, engagements et paiements cumulés à fin de mois.
-     o : ex exercice, ver version, axe, base (max ou min), upto mois de l'arrêté (0 : dernier import) */
+  /* lignes d'un état par axe : budget de la version choisie (et budget initial), réalisé, engagements et paiements cumulés à fin de mois.
+     o : ex exercice, ver version, axe, base (max ou min), upto mois de l'arrêté (0 : dernier import), nat charges (par défaut) ou produits (réalisé = ventes facturées, paiements = ventes encaissées) */
   function rpAxe(o) {
-    var S = { ex: o.ex || rpFil.ex, kind: 'liq', upto: o.upto || 0, axe: o.axe, base: o.base || 'max', nat: 'charges', q: '' };
+    var S = { ex: o.ex || rpFil.ex, kind: 'liq', upto: o.upto || 0, axe: o.axe, base: o.base || 'max', nat: o.nat || 'charges', q: '' };
     var A = exeAxe(S); S.kind = 'eng'; var AE = exeAxe(S); S.kind = 'pay'; var AP = exeAxe(S);
     var n = rpVerOpts(S.ex).length, k = parseInt(String(o.ver || '').replace('v', ''), 10) || n, V = rpVer(S.ex, S.axe, k, n), I = rpVer(S.ex, S.axe, 1, n);
     function tot(x, z) { return x ? bmoTot({ bmin: x.mn, bmax: x.mx, bud: x.tot }, S.base) : z.an; }
-    var it = A.G.charges.it.map(function (z) {
-      var v = V[z.cpt], en = exeTwin(AE, 'charges', z).re, pa = exeTwin(AP, 'charges', z).re;
+    var it = A.G[S.nat].it.map(function (z) {
+      var v = V[z.cpt], en = exeTwin(AE, S.nat, z).re, pa = exeTwin(AP, S.nat, z).re;
       return { cpt: z.cpt, lib: z.lib, sub: z.sub, nr: z.nr, s: !z.nr && RP_SENS.test(z.lib), mn: v ? v.mn : z.mn, mx: v ? v.mx : z.mx, an: tot(v, z), ini: tot(I[z.cpt], z), m: bmoSplit(tot(v, z), v ? v.m : z.m), re: z.re, en: en, ec: Math.max(en - z.re, 0), pa: pa, rm: z.rm };
     });
     return { K: A.K, ex: S.ex, upto: A.upto, it: it };
@@ -15330,22 +15330,17 @@ var EXEC_REC = [
   document.getElementById('bv-print').addEventListener('click', function () { bkMsg('bv-msg', 'Impression lancée : paramètres en en-tête, tableau par catégorie et solde bancaire.', 'info'); });
 
   /* ---------- Bilan d’exécution ---------- */
-  var CADM = { ex: '2026', ver: null, rec: 'BUD-2026-008', recVer: null, arret: '2026-09-30', grp: 'bpos', gen: false, tab: 1, ops: { stop: null, rep: null, concord: null }, versions: [], out: null };
+  var CADM = { ex: '2026', ver: null, arret: '2026-09-30', grp: 'bpos', gen: false, tab: 1, ops: { stop: null, rep: null, concord: null }, versions: [], out: null };
   var CM_TABS = ['Dépenses', 'Recettes', 'Résultat d’exécution', 'Trésorerie', 'Opérations de clôture'];
-  function cmRecBuds() { return (BUDGETS || []).filter(function (b) { return b.nature === 'Recette' && b.prof === 'Entreprise' && b.amt > 0; }); }
   function cmFrozen() { return CADM.versions.length && CADM.versions[0].st === 'Figé'; }
   /* dépenses par poste budgétaire, rubrique ou service à fin du mois de l'arrêté : prévisions = budget de la version (Budgets annuels et révisions verrouillées), engagements = liquidations + engagements en cours */
   function cmData(ex, ver, grp) {
     return rpAxe({ ex: ex, ver: ver, axe: grp, base: 'max', upto: +CADM.arret.slice(5, 7) }).it.map(function (z) { var eng = Math.round(z.re + z.ec); return { k: z.lib, rev: z.an, eng: eng, liq: z.re, pay: z.pa, rl: eng - z.re, rp: z.re - z.pa }; });
   }
   function cmSum(rows, k) { return rows.reduce(function (a, r) { return a + r[k]; }, 0); }
+  /* recettes par rubrique de produits (comptes 70x) à fin du mois de l'arrêté : prévisions = budget de la version, titres émis = ventes facturées, recouvrements = ventes encaissées (Réalisation) */
   function cmRecData() {
-    bkEnsure(); var rb = budByCode(CADM.rec), R = rb.amt * cfVerFactor('Recette', rb, CADM.recVer), n = parseInt(CADM.arret.slice(5, 7), 10);
-    return [['Ventes et prestations', 0.70, CF_W.r1, 'ENC CLIENT'], ['Subventions et transferts', 0.20, CF_W.r2, 'SUBVENTION'], ['Autres produits', 0.10, CF_W.r3, null]].map(function (s) {
-      var prev = R * s[1], tit = 0, rec = 0, i; for (i = 0; i < n; i++) tit += prev * s[2][i];
-      BKS.mov.forEach(function (m) { if (m.type === 'recette' && m.date <= CADM.arret && s[3] && String(m.lib).toUpperCase().indexOf(s[3]) >= 0 && bkAcc(m.acc).dev === 'MGA') rec += m.cre; });
-      return { k: s[0], prev: prev, tit: tit, rec: rec, rar: tit - rec };
-    });
+    return rpAxe({ ex: CADM.ex, ver: CADM.ver, axe: 'brub', base: 'max', nat: 'produits', upto: +CADM.arret.slice(5, 7) }).it.map(function (z) { var tit = Math.round(z.re), rec = Math.round(z.pa); return { k: z.lib, prev: z.an, tit: tit, rec: rec, rar: tit - rec }; });
   }
   function cmBank() {
     bkEnsure(); var acc = BKS.acc.filter(function (a) { return a.dev === 'MGA'; }), open = acc.reduce(function (a, x) { return a + x.open; }, 0), cre = 0, deb = 0;
@@ -15354,13 +15349,11 @@ var EXEC_REC = [
     return { open: open, cre: cre, deb: deb, sf: sf };
   }
   function cadmRender() {
-    var el = document.getElementById('cad-par'), rb = cmRecBuds();
-    if (!budByCode(CADM.rec) || rb.every(function (b) { return b.code !== CADM.rec; })) CADM.rec = rb[0] ? rb[0].code : null;
-    var dv = rpVerOpts(CADM.ex), rv = verOptionsFor('Entreprise', budByCode(CADM.rec));
+    var el = document.getElementById('cad-par');
+    var dv = rpVerOpts(CADM.ex);
     if (!dv.some(function (o) { return o[0] === CADM.ver; })) CADM.ver = dv[0][0];
-    if (!rv.some(function (o) { return o[0] === CADM.recVer; })) CADM.recVer = rv[0][0];
     var lab = function (opts, k) { var o = opts.filter(function (x) { return x[0] === k; })[0]; return o ? o[1].split(' — ')[0] + (/dernière/.test(o[1]) ? ' (dernière)' : '') : '—'; };
-    var sum = 'Dépenses exercice ' + CADM.ex + ' (' + lab(dv, CADM.ver) + ') · recettes ' + CADM.rec + ' (' + lab(rv, CADM.recVer) + ') · arrêté au ' + isoToFr(CADM.arret) + ' · ' + RP_AXE.filter(function (g) { return g[0] === CADM.grp; })[0][1].toLowerCase();
+    var sum = 'Exercice ' + CADM.ex + ' (' + lab(dv, CADM.ver) + ') · dépenses et recettes de Budgets annuels · arrêté au ' + isoToFr(CADM.arret) + ' · ' + RP_AXE.filter(function (g) { return g[0] === CADM.grp; })[0][1].toLowerCase();
     if (CADM.gen) {
       el.innerHTML = '<div class="rpbud-sum"><span><strong>Paramètres :</strong> ' + escH(sum) + '</span><button type="button" class="btn small" id="cad-modif">Modifier les paramètres</button></div>';
       document.getElementById('cad-modif').addEventListener('click', function () { CADM.gen = false; cadmRender(); });
@@ -15370,22 +15363,19 @@ var EXEC_REC = [
     function fld(l, id, inner, hint) { return '<div class="rpbud-fld"><label for="' + id + '">' + l + '</label><select class="field" id="' + id + '">' + inner + '</select>' + (hint ? '<div class="rpbud-hint" style="margin-top:4px">' + hint + '</div>' : '') + '</div>'; }
     function opts(list, cur) { return list.map(function (o) { return '<option value="' + escH(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + escH(o[1]) + '</option>'; }).join(''); }
     var h = '<div class="rpbud-title">Paramètres — à renseigner avant de consulter</div><div class="rpbud-grid">';
-    h += fld('Exercice des dépenses', 'cad-ex', opts(RP_EX, CADM.ex), 'Budget des postes, rubriques et services de Budgets annuels.');
-    h += fld('Version des dépenses', 'cad-ver', opts(dv, CADM.ver), 'Une version par révision verrouillée ; les prévisions définitives sont celles de la version choisie.');
-    h += fld('Budget de recettes', 'cad-rec', rb.map(function (b) { return '<option value="' + b.code + '"' + (b.code === CADM.rec ? ' selected' : '') + '>' + escH(b.code + ' — ' + b.lib + ' (' + b.st + ')') + '</option>'; }).join(''));
-    h += fld('Version des recettes', 'cad-recv', opts(rv, CADM.recVer), 'Par défaut : la dernière version.');
+    h += fld('Exercice', 'cad-ex', opts(RP_EX, CADM.ex), 'Dépenses et recettes : postes, rubriques et services de Budgets annuels.');
+    h += fld('Version du budget', 'cad-ver', opts(dv, CADM.ver), 'Une version par révision verrouillée ; les prévisions définitives sont celles de la version choisie.');
     h += '<div class="rpbud-fld"><label for="cad-ar">Arrêté des comptes au</label><input class="field" type="date" id="cad-ar" value="' + CADM.arret + '"><div class="rpbud-hint" style="margin-top:4px">Avant le 31/12, le compte reste un projet non figé.</div></div>';
     h += fld('Regroupement des dépenses', 'cad-grp', opts(RP_AXE, CADM.grp));
     h += '</div><div class="rpbud-go"><button type="button" class="btn primary" id="cad-go">Consulter</button></div>';
     el.innerHTML = h;
     function bind(id, fn) { var x = document.getElementById(id); x.addEventListener('change', function () { fn(x.value); }); }
     bind('cad-ex', function (v) { CADM.ex = v; CADM.ver = null; cadmRender(); }); bind('cad-ver', function (v) { CADM.ver = v; });
-    bind('cad-rec', function (v) { CADM.rec = v; CADM.recVer = null; cadmRender(); }); bind('cad-recv', function (v) { CADM.recVer = v; });
     bind('cad-grp', function (v) { CADM.grp = v; });
     document.getElementById('cad-go').addEventListener('click', function () {
       var ar = document.getElementById('cad-ar').value;
       if (!ar) { bkMsg('cad-msg', 'Saisissez la date d’arrêté des comptes.', 'warn'); return; }
-      if (ar.slice(0, 4) !== CADM.ex || CADM.ex !== String(budByCode(CADM.rec).ex)) { bkMsg('cad-msg', 'La date d’arrêté et le budget de recettes doivent appartenir à l’exercice ' + CADM.ex + '.', 'warn'); return; }
+      if (ar.slice(0, 4) !== CADM.ex) { bkMsg('cad-msg', 'La date d’arrêté doit appartenir à l’exercice ' + CADM.ex + '.', 'warn'); return; }
       if (ar > isoOf(new Date())) { bkMsg('cad-msg', 'La date d’arrêté ne peut pas dépasser aujourd’hui.', 'warn'); return; }
       bkMsg('cad-msg', ''); CADM.arret = ar; CADM.gen = true; cadmRender();
     });
@@ -15409,7 +15399,7 @@ var EXEC_REC = [
     // recettes
     document.getElementById('cad-b2').innerHTML = rec.map(function (r) { return '<tr><td class="name">' + escH(r.k) + '</td><td class="num">' + fmt(r.prev) + '</td><td class="num">' + fmt(r.tit) + '</td><td class="num">' + fmt(r.rec) + '</td><td class="num' + (r.rar < 0 ? ' neg' : '') + '">' + fmt(r.rar) + '</td><td class="num">' + (r.tit ? pctf(r.rec / r.tit) : '—') + '</td></tr>'; }).join('');
     document.getElementById('cad-f2').innerHTML = '<td>Total des recettes</td><td class="num">' + fmt(RT.prev) + '</td><td class="num">' + fmt(RT.tit) + '</td><td class="num">' + fmt(RT.rec) + '</td><td class="num">' + fmt(RT.rar) + '</td><td class="num">' + (RT.tit ? pctf(RT.rec / RT.tit) : '—') + '</td>';
-    document.getElementById('cad-n2').textContent = 'Titres émis = recettes budgétées échues à l’arrêté (simplification) · recouvrements = crédits des relevés bancaires' + (cov && cov.date < CADM.arret ? ' · relevés disponibles seulement jusqu’au ' + isoToFr(cov.date) : '');
+    document.getElementById('cad-n2').textContent = 'Titres émis = ventes facturées, recouvrements = ventes encaissées, importées jusqu’à fin ' + PERS_MOIS[+CADM.arret.slice(5, 7) - 1] + ' et réparties entre les rubriques de produits au prorata de leur budget (comme Réalisation).';
     // résultat
     function lr(l, v, b, neg) { return '<div class="list-row"><span' + (b ? ' style="font-weight:700;color:#0B1332"' : '') + '>' + escH(l) + '</span><b style="margin-left:auto' + (neg ? ';color:#BE123C' : '') + '">' + v + '</b></div>'; }
     function sg(n) { return (n >= 0 ? '+ ' : '− ') + fmt(Math.abs(n)) + ' MGA'; }
@@ -15445,7 +15435,7 @@ var EXEC_REC = [
     });
     bn('cad-o6', function () { var nv = CADM.versions.length + 1; CADM.versions.unshift({ v: nv, st: 'Projet', on: nowStr(), by: ME, params: 'Exercice ' + CADM.ex + ' · arrêté ' + isoToFr(CADM.arret), res: 0 }); bkMsg('cad-msg', 'Version ' + nv + ' créée en projet : les opérations restent à valider.', 'info'); cadmCompute(); cadmTab(5); });
     CADM.out = { fil: sumFil(), n: rows.length + rec.length };
-    function sumFil() { return 'Exercice ' + CADM.ex + ' · ' + CADM.rec + ' · arrêté ' + isoToFr(CADM.arret) + (fr ? ' · figé' : ' · projet'); }
+    function sumFil() { return 'Exercice ' + CADM.ex + ' · arrêté ' + isoToFr(CADM.arret) + (fr ? ' · figé' : ' · projet'); }
     CADM.out.fil = sumFil();
     cadmTab(CADM.tab);
   }
