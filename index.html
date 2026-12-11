@@ -9813,7 +9813,7 @@ function fmAxes() {
   /* ---------- Budgets à comparer (commun à toutes les éditions) ---------- */
   var rpCmp = [], rpMode = 'val', rpGen = false, rpBase = null, rpVerPT = null;
   var REFBUD = { 'Entreprise': 'BUD-2026-001', 'Entité publique': 'BUD-2027-001', 'Projet / Programme': 'BUD-2026-004' };
-  var CMPCOL = { r13: 1, r1: 2, r2: 2, r3: 1, r5: 2, r6: 3, r7: 2, r8: 1, r9: 1, r11: 2 };
+  var CMPCOL = { r13: 1, r1: 4, r2: 4, r14: 4, r3: 5, r5: 2, r6: 3, r7: 2, r8: 1, r9: 1, r11: 2 };
   function repCmpCol(rep, ctx) { if (rep.id === 'r4') return ctx === 'Projet / Programme' ? 2 : 1; return CMPCOL[rep.id] == null ? null : CMPCOL[rep.id]; }
   function escH(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function budByCode(c) { return (typeof BUDGETS !== 'undefined' && BUDGETS ? BUDGETS : []).filter(function (x) { return x.code === c; })[0]; }
@@ -13870,7 +13870,7 @@ function fmAxes() {
 
   /* ---------- Types de révision, révisions et prévisions (SB-10) ---------- */
   var TREV = [
-    { n: 'Réallocation entre lignes', rule: 'Nul', max: 25, circuit: 'Un niveau', role: 'Responsable budgétaire', act: true },
+    { n: 'Réallocation entre éléments', rule: 'Nul', max: 25, circuit: 'Un niveau', role: 'Responsable budgétaire', act: true },
     { n: 'Révision des prévisions', rule: 'Libre', max: 0, circuit: 'Un niveau', role: 'Responsable budgétaire', act: true },
     { n: 'Budget supplémentaire', rule: 'Positif', max: 15, circuit: 'Deux niveaux', role: 'Direction Financière', act: true },
     { n: 'Réduction budgétaire', rule: 'Négatif', max: 30, circuit: 'Deux niveaux', role: 'Direction Financière', act: true },
@@ -13884,13 +13884,13 @@ function fmAxes() {
   var RULES = [['Nul', 'Total nul'], ['Positif', 'Total positif'], ['Négatif', 'Total négatif'], ['Libre', 'Libre']];
   var ROLES = ['Responsable budgétaire', 'Direction Financière', 'Contrôleur de gestion', 'Direction Générale'];
   var REVS = [
-    { code: 'REV-2026-003', type: 'Réallocation entre lignes', motif: 'Couvrir le dépassement prévu des missions', by: ME, on: '22/10/2026', st: 'Brouillon', step: 0, axe: 'bsrv',
+    { code: 'REV-2026-003', type: 'Réallocation entre éléments', motif: 'Couvrir le dépassement prévu des missions', by: ME, on: '22/10/2026', st: 'Brouillon', step: 0, axe: 'bsrv',
       lines: [{ k: 'bsrv', c: 'DG-100', mn: 380000000, mx: 440000000, m: null, motif: 'Missions supplémentaires de la Direction générale', delta: 20000000 }, { k: 'bsrv', c: 'RH-520', mn: 300000000, mx: 360000000, m: null, motif: 'Recrutements décalés à 2027', delta: -20000000 }],
       hist: [{ t: 'Révision créée (brouillon)', by: ME, on: '22/10/2026 15:05' }] },
     { code: 'REV-2026-002', type: 'Réduction budgétaire', motif: 'Gel des achats de licences', by: 'RANDIMBIARISON Maminirina', on: '10/08/2026', st: 'Approuvée', step: 0,
       lines: [{ c: '6x.1', before: 670000000, delta: -20000000 }],
       hist: [{ t: 'Révision approuvée et appliquée au budget révisé', by: 'Direction Générale', on: '14/08/2026 10:30' }, { t: 'Contrôle approuvé', by: 'Direction Financière', on: '12/08/2026 09:15' }, { t: 'Soumise au circuit de validation', by: 'RANDIMBIARISON Maminirina', on: '10/08/2026 17:00' }] },
-    { code: 'REV-2026-001', type: 'Réallocation entre lignes', motif: 'Transfert du budget licences vers les formations', by: 'RANDIMBIARISON Maminirina', on: '14/06/2026', st: 'Approuvée', step: 0,
+    { code: 'REV-2026-001', type: 'Réallocation entre éléments', motif: 'Transfert du budget licences vers les formations', by: 'RANDIMBIARISON Maminirina', on: '14/06/2026', st: 'Approuvée', step: 0,
       lines: [{ c: '6x.1', before: 700000000, delta: -30000000 }, { c: '6.2', before: 150000000, delta: 30000000 }],
       hist: [{ t: 'Révision approuvée et appliquée au budget révisé', by: 'Direction Financière', on: '18/06/2026 11:00' }, { t: 'Soumise au circuit de validation', by: 'RANDIMBIARISON Maminirina', on: '14/06/2026 16:20' }] }
   ];
@@ -14588,40 +14588,37 @@ var EXEC_REC = [
     function tot(x, z) { return x ? bmoTot({ bmin: x.mn, bmax: x.mx, bud: x.tot }, S.base) : z.an; }
     var it = A.G.charges.it.map(function (z, i) {
       var j = fct === 1 ? 1 : fct * cmpJit(b.code, i), v = V[z.cpt], en = exeTwin(AE, 'charges', z).re, pa = exeTwin(AP, 'charges', z).re, sc = function (x) { return x == null ? null : Math.round(x * j); };
-      return { cpt: z.cpt, lib: z.lib, sub: z.sub, nr: z.nr, s: !z.nr && RP_SENS.test(z.lib), mn: sc(v ? v.mn : z.mn), mx: sc(v ? v.mx : z.mx), an: sc(tot(v, z)), ini: sc(tot(I[z.cpt], z)), re: z.re, en: en, ec: Math.max(en - z.re, 0), pa: pa, rm: z.rm };
+      return { cpt: z.cpt, lib: z.lib, sub: z.sub, nr: z.nr, s: !z.nr && RP_SENS.test(z.lib), mn: sc(v ? v.mn : z.mn), mx: sc(v ? v.mx : z.mx), an: sc(tot(v, z)), ini: sc(tot(I[z.cpt], z)), m: bmoSplit(sc(tot(v, z)), v ? v.m : z.m), re: z.re, en: en, ec: Math.max(en - z.re, 0), pa: pa, rm: z.rm };
     });
     return { K: A.K, ex: S.ex, upto: A.upto, it: it };
   }
   /* mois de l'arrêté d'une période des états */
   function rpUpto(f) { return RP_UPTO[f.per] || 0; }
   function rpArr(upto) { return 'Réalisations importées jusqu’à fin ' + PERS_MOIS[(upto || ROLLV.arr) - 1] + ' (charges).'; }
+  /* état du budget d'un axe : fourchette, budget initial et révisé de chaque élément, rapprochés du budget retenu de Disponibilités */
+  function rpBud(k, f) {
+    var X = rpAxe({ ver: f.ver, axe: k, base: f.base }), T = [0, 0];
+    var rows = X.it.filter(function (z) { return !z.nr; }).map(function (z) { T[0] += z.ini; T[1] += z.an; return rpLine(z, [z.mn == null ? '—' : z.mn, z.mx == null ? '—' : z.mx, z.ini, z.an, z.an - z.ini]); });
+    var src = exeAxe({ ex: X.ex, kind: 'liq', upto: 0, axe: k, base: f.base, nat: 'charges', q: '' }).G.charges.T.an;
+    return { cols: [[X.K.col, 0], ['Budget min', 1], ['Budget max', 1], ['Budget initial', 1], ['Budget révisé', 1], ['Variation', 1]], rows: rows, tot: ['Total', '', '', T[0], T[1], T[1] - T[0]], chk: { label: 'Budget retenu des Disponibilités par ' + X.K.nom, a: T[1], b: src }, note: 'Éléments du Cadre de l’entreprise (charges), montants de Budgets annuels › Budget ' + X.K.titre + '.' };
+  }
   /* lignes d'un état : intitulé de l'élément, puis les colonnes chiffrées */
   function rpLine(z, c) { return { c: [z.lib].concat(c), s: z.s }; }
 
   var REPORTS = [
-    { id: 'r13', n: 'Budget versus réalisations', pr: ['Entreprise'], fl: ['per', 'axe'], pdf: true, build: function (f) {
+    { id: 'r13', n: 'Budget versus réalisations', pr: ['Entreprise'], fl: ['per', 'axe', 'base'], pdf: true, build: function (f) {
       var X = rpAxe({ ver: f.ver, axe: f.axe, base: f.base, upto: rpUpto(f) }), tp = 0, tr = 0;
       var rows = X.it.map(function (z) { tp += z.an; tr += z.re; return rpLine(z, [z.an, z.re, z.an - z.re, z.an ? pctf(z.re / z.an) : '—']); });
       return { cols: [[X.K.col, 0], ['Prévu (budget)', 1], ['Réalisé', 1], ['Écart', 1], ['Taux de réalisation', 1]], rows: rows, tot: ['Total', tp, tr, tp - tr, tp ? pctf(tr / tp) : '—'], chk: null, note: rpArr(X.upto) };
     } },
-    { id: 'r1', n: 'Budget par rubrique et ligne', pr: ['Entreprise'], fl: ['axe'], pdf: false, build: function (f) {
-      var X = rpAxe({ ver: f.ver, axe: f.axe, base: f.base }), T = [0, 0];
-      var rows = X.it.filter(function (z) { return !z.nr; }).map(function (z) { T[0] += z.ini; T[1] += z.an; return rpLine(z, [z.ini, z.an, z.an - z.ini]); });
-      var src = exeAxe({ ex: X.ex, kind: 'liq', upto: 0, axe: f.axe, base: f.base, nat: 'charges', q: '' }).G.charges.T.an;
-      return { cols: [[X.K.col, 0], ['Budget initial', 1], ['Budget révisé', 1], ['Variation', 1]], rows: rows, tot: ['Total', T[0], T[1], T[1] - T[0]], chk: { label: 'Budget retenu des Disponibilités par ' + X.K.nom, a: T[1], b: src } };
-    } },
-    { id: 'r2', n: 'Budget par service ou entité', pr: ['Entreprise'], fl: ['per', 'axe'], pdf: false, build: function (f) {
-      var X = rpAxe({ ver: f.ver, axe: f.axe, base: f.base, upto: rpUpto(f) }), T = [0, 0, 0];
-      var rows = X.it.map(function (z) { T[0] += z.ini; T[1] += z.an; T[2] += z.re; return rpLine(z, [z.ini, z.an, z.re, z.an ? pctf(z.re / z.an) : '—']); });
-      var src = exeAxe({ ex: X.ex, kind: 'liq', upto: 0, axe: f.axe, base: f.base, nat: 'charges', q: '' }).G.charges.T.an;
-      return { cols: [[X.K.col, 0], ['Budget initial', 1], ['Budget révisé', 1], ['Réalisé', 1], ['Taux d’exécution', 1]], rows: rows, tot: ['Total', T[0], T[1], T[2], T[1] ? pctf(T[2] / T[1]) : '—'], chk: { label: 'Budget retenu des Disponibilités par ' + X.K.nom, a: T[1], b: src }, note: rpArr(X.upto) };
-    } },
-    { id: 'r3', n: 'Budget par période', pr: ['Entreprise'], fl: ['axe'], pdf: false, build: function (f) {
-      var X = rpAxe({ ver: f.ver, axe: f.axe, base: f.base }), tot = ['Total', 0, 0, 0, 0];
-      /* réalisé cumulé à la fin de chaque trimestre, d'après les mois des écritures rattachées */
-      var cum = function (z, n) { return Math.round(z.rm.slice(0, Math.min(n, X.upto)).reduce(function (a, v) { return a + v; }, 0)); };
-      var rows = X.it.map(function (z) { var c = [z.an, cum(z, 3), cum(z, 6), cum(z, 9)]; c.forEach(function (v, i) { tot[i + 1] += v; }); return rpLine(z, c); });
-      return { cols: [[X.K.col, 0], ['Budget annuel', 1], ['Réalisé cumulé T1', 1], ['Réalisé cumulé T2', 1], ['Réalisé cumulé T3', 1]], rows: rows, tot: tot, chk: null, note: rpArr(X.upto) };
+    { id: 'r1', n: 'Budget par poste budgétaire', pr: ['Entreprise'], fl: ['base'], pdf: false, build: function (f) { return rpBud('bpos', f); } },
+    { id: 'r2', n: 'Budget par rubrique', pr: ['Entreprise'], fl: ['base'], pdf: false, build: function (f) { return rpBud('brub', f); } },
+    { id: 'r14', n: 'Budget par service', pr: ['Entreprise'], fl: ['base'], pdf: false, build: function (f) { return rpBud('bsrv', f); } },
+    { id: 'r3', n: 'Budget par période', pr: ['Entreprise'], fl: ['axe', 'base'], pdf: false, build: function (f) {
+      var X = rpAxe({ ver: f.ver, axe: f.axe, base: f.base }), tot = ['Total', 0, 0, 0, 0, 0, 0];
+      /* budget de chaque trimestre d'après les mois saisis dans Budgets annuels, et réalisé à date */
+      var rows = X.it.map(function (z) { var c = [0, 1, 2, 3].map(function (q) { return z.m.slice(q * 3, q * 3 + 3).reduce(function (a, v) { return a + v; }, 0); }).concat([z.an, z.re]); c.forEach(function (v, i) { tot[i + 1] += v; }); return rpLine(z, c); });
+      return { cols: [[X.K.col, 0], ['Budget T1', 1], ['Budget T2', 1], ['Budget T3', 1], ['Budget T4', 1], ['Budget annuel', 1], ['Réalisé à date', 1]], rows: rows, tot: tot, chk: null, note: 'Trimestres d’après les mois saisis dans Budgets annuels › Budget ' + X.K.titre + '. ' + rpArr(X.upto) };
     } },
     { id: 'r4', n: 'Budget par projet ou programme', pr: ['Entité publique', 'Projet / Programme'], fl: [], pdf: false, build: function (f, ctx) {
       if (ctx === 'Projet / Programme') {
@@ -14671,7 +14668,7 @@ var EXEC_REC = [
       tot[3] = tot[2] - tot[1];
       return { cols: [['Ligne', 0], ['Demandé', 1], ['Arbitré (enregistré)', 1], ['Écart', 1], ['Décision', 0], ['Priorité', 0]], rows: rows, tot: rows.length ? tot : null, chk: null, note: rows.length ? '' : 'Aucune consolidation transmise à l’arbitrage.' };
     } },
-    { id: 'r8', n: 'Suivi des engagements et réalisations', pr: ['Entreprise'], fl: ['per', 'axe'], pdf: false, build: function (f) {
+    { id: 'r8', n: 'Suivi des engagements et réalisations', pr: ['Entreprise'], fl: ['per', 'axe', 'base'], pdf: false, build: function (f) {
       var X = rpAxe({ ver: f.ver, axe: f.axe, base: f.base, upto: rpUpto(f) }), T = { an: 0, en: 0, re: 0, pa: 0, di: 0 };
       /* disponible = budget − engagements en cours − réalisé (formule A de Disponibilités) */
       var rows = X.it.map(function (z) {
@@ -14682,18 +14679,19 @@ var EXEC_REC = [
       var D = rpAxe({ axe: f.axe, base: f.base, upto: rpUpto(f), b: refBud('Entreprise') }), src = D.it.reduce(function (s, z) { return s + Math.round(z.an - z.re - z.ec); }, 0);
       return { cols: [[X.K.col, 0], ['Budget révisé', 1], ['Engagements', 1], ['Réalisations', 1], ['Paiements', 1], ['Disponible', 1], ['Taux d’engagement', 1], ['Taux de réalisation', 1], ['Taux de paiement', 1]], rows: rows, tot: tot, chk: { label: 'Disponible affiché dans Disponibilités (formule A)', a: T.di, b: src }, note: rpArr(X.upto) };
     } },
-    { id: 'r9', n: 'Écarts et dépassements', pr: ['Entreprise'], fl: ['axe'], pdf: false, build: function (f) {
+    { id: 'r9', n: 'Écarts et dépassements', pr: ['Entreprise'], fl: ['axe', 'base'], pdf: false, build: function (f) {
       var t = thr(), X = rpAxe({ ver: f.ver, axe: f.axe, base: f.base });
       /* consommé = réalisé + engagements en cours ; un élément sans budget mais consommé est en dépassement, comme dans Alertes */
       var rows = X.it.filter(function (z) { return !z.nr; }).map(function (z) {
         var used = Math.round(z.re + z.ec), ratio = z.an ? used / z.an : (used ? Infinity : 0);
         return { ratio: ratio, s: z.s, c: [z.lib, z.an, used, used - z.an, z.an ? pctf(ratio) : '—', ratio > t.o ? 'Dépassement' : (ratio >= t.w ? 'Alerte seuil' : 'Normal')] };
       }).sort(function (a, b) { return b.ratio - a.ratio; });
-      return { cols: [[X.K.col, 0], ['Budget révisé', 1], ['Engagé + réalisé', 1], ['Écart', 1], ['Consommation', 1], ['Statut', 0]], rows: rows, tot: null, chk: null, note: 'Seuils appliqués : alerte ' + Math.round(t.w * 100) + ' %, dépassement ' + Math.round(t.o * 100) + ' % (paramétrés dans Dépassements et alertes). ' + rpArr(X.upto) };
+      return { cols: [[X.K.col, 0], ['Budget révisé', 1], ['Engagé + réalisé', 1], ['Écart', 1], ['Consommation', 1], ['Statut', 0]], rows: rows, tot: null, chk: null, note: 'Seuils appliqués : alerte ' + Math.round(t.w * 100) + ' %, dépassement ' + Math.round(t.o * 100) + ' % (paramétrés dans Analyses › Alertes, mêmes statuts que l’écran Alertes). ' + rpArr(X.upto) };
     } },
     { id: 'r10', n: 'Historique des révisions', pr: ['Entreprise'], fl: [], pdf: true, build: function () {
-      var rows = REVS.map(function (rv) { return { c: [rv.code, rv.type, rv.motif, rv.by, rv.on, rrNet(rv), rv.st] }; });
-      return { cols: [['Code', 0], ['Type', 0], ['Motif', 0], ['Auteur', 0], ['Date', 0], ['Variation nette', 1], ['Statut', 0]], rows: rows, tot: null, chk: null };
+      /* type de budget révisé (poste budgétaire, rubrique ou service ; ligne budgétaire pour les révisions antérieures) et éléments modifiés, comme dans Révisions */
+      var rows = REVS.map(function (rv) { return { c: [rv.code, rv.type, rv.axe ? BMO_K[rv.axe].col : 'Ligne budgétaire', rv.lines.map(function (l) { return l.k ? rrOld(rv, l).lib : l.c; }).join(', '), rv.motif, rv.by, rv.on, rrNet(rv), rrStLabel(rv.st)] }; });
+      return { cols: [['Code', 0], ['Type de révision', 0], ['Type de budget', 0], ['Éléments révisés', 0], ['Motif', 0], ['Auteur', 0], ['Date', 0], ['Variation nette', 1], ['Statut', 0]], rows: rows, tot: null, chk: null };
     } },
     { id: 'r11', n: 'État d’exécution du PTBA', pr: ['Projet / Programme'], fl: ['per'], pdf: true, build: function (f) {
       var v = refPT(), n = perMonths(f.per);
@@ -14731,7 +14729,8 @@ var EXEC_REC = [
     var vl = (verLabel(ctx, rpFil.ver) || '—').toLowerCase(); parts.push('Budget : ' + (b ? b.code : '—') + ' · ' + (vl.indexOf('version') === 0 ? '' : 'version ') + vl);
     if (rep.fl.indexOf('per') >= 0) parts.push(rpFil.per);
     if (rep.fl.indexOf('st') >= 0) parts.push('Statut : ' + rpFil.st.toLowerCase());
-    if (rep.fl.indexOf('axe') >= 0) parts.push(RP_AXE.filter(function (g) { return g[0] === rpFil.axe; })[0][1].toLowerCase() + ' · ' + (rpFil.base === 'min' ? 'budget min' : 'budget max'));
+    if (rep.fl.indexOf('axe') >= 0) parts.push(RP_AXE.filter(function (g) { return g[0] === rpFil.axe; })[0][1].toLowerCase());
+    if (rep.fl.indexOf('base') >= 0) parts.push(rpFil.base === 'min' ? 'budget min' : 'budget max');
     var cx = cmpTxt(repCmpCol(rep, ctx)); if (cx) parts.push(cx);
     return parts.join(' · ');
   }
@@ -14770,10 +14769,11 @@ var EXEC_REC = [
     h += fld('Version du budget', 'rp-p-ver', verOptions(ctx).map(function (o) { return opt(o[0], o[1], String(o[0]) === String(rpFil.ver)); }).join(''), ctx === 'Entité publique' ? 'Une seule version consolidée pour ce profil.' : 'Par défaut : la dernière version.');
     if (rep.fl.indexOf('per') >= 0) h += fld('Période des réalisations', 'rp-p-per', Object.keys(PER).map(function (k) { return opt(k, k, k === rpFil.per); }).join(''));
     if (rep.fl.indexOf('st') >= 0) h += fld('Statut', 'rp-p-st', ['Tous les statuts', 'Non démarrée', 'Brouillon', 'Soumise', 'Acceptée', 'Retournée'].map(function (k) { return opt(k, k, k === rpFil.st); }).join(''));
-    if (rep.fl.indexOf('axe') >= 0) { h += fld('Axe', 'rp-p-axe', RP_AXE.map(function (g) { return opt(g[0], g[1], g[0] === rpFil.axe); }).join(''), 'Éléments du Cadre de l’entreprise, montants de Budgets annuels.'); h += fld('Budget', 'rp-p-base', EXE_BASE.map(function (g) { return opt(g[0], g[1], g[0] === rpFil.base); }).join('')); }
+    if (rep.fl.indexOf('axe') >= 0) h += fld('Axe', 'rp-p-axe', RP_AXE.map(function (g) { return opt(g[0], g[1], g[0] === rpFil.axe); }).join(''), 'Éléments du Cadre de l’entreprise, montants de Budgets annuels.');
+    if (rep.fl.indexOf('base') >= 0) h += fld('Budget', 'rp-p-base', EXE_BASE.map(function (g) { return opt(g[0], g[1], g[0] === rpFil.base); }).join(''));
     h += '</div>';
     if (rep.fl.indexOf('per') < 0) h += '<div class="rpbud-hint">Cet état porte sur l’exercice complet : il n’y a pas de période à choisir.</div>';
-    h += '<div class="rpbud-hint">' + (rep.fl.indexOf('axe') >= 0 ? rpArr(0) : 'Réalisations arrêtées au 30/09/2026 (dernier import du 30/09/2026 17:12).') + '</div>';
+    h += '<div class="rpbud-hint">' + (rep.fl.indexOf('base') >= 0 ? rpArr(0) : 'Réalisations arrêtées au 30/09/2026 (dernier import du 30/09/2026 17:12).') + '</div>';
     h += '<div id="rp-bud2" class="rpbud" style="border:0;padding:0;background:none;margin:0"></div>';
     h += '<div class="rpbud-go"><button type="button" class="btn primary" id="rp-go">Consulter l’état</button></div>';
     el.innerHTML = h;
@@ -18142,8 +18142,10 @@ var EXEC_REC = [
   document.getElementById('inv-exp').addEventListener('click', function () { cadExport('Budget d’investissement', 'Excel (.xlsx)', CINV.out.fil, CINV.out.n, 'inv-msg', 'budget-investissement'); });
   REPORTS.push(
     { id: 'i1', n: 'Budget d’investissement', pr: ['Entreprise'], fl: [], pdf: true, build: function () {
-      var I = CINV.items.filter(function (i) { return i.st !== 'Annulé'; }), T = 0, E = 0, rows = I.map(function (i) { T += INV_COUNT.indexOf(i.st) >= 0 ? i.mt : 0; var e = invEngLinked(i); E += e; return { c: [i.id + ' — ' + i.des, i.cat, i.ligne, i.resp, isoToFr(i.d1) + ' → ' + isoToFr(i.d2), i.mt, e, i.st] }; });
-      return { cols: [['Investissement', 0], ['Catégorie', 0], ['Ligne', 0], ['Responsable', 0], ['Période', 0], ['Montant prévisionnel', 1], ['Engagé lié', 1], ['Statut', 0]], rows: rows, tot: ['Total planifié', '', '', '', '', T, E, ''], chk: { label: 'Total planifié rapproché de l’enveloppe des lignes d’investissement', a: T, b: invLines().reduce(function (a, r) { return a + invPlanned(r.c); }, 0) }, note: 'Enveloppe : ' + fmt(invLines().reduce(function (a, r) { return a + r.rev; }, 0)) + ' MGA (lignes 2.x du budget général).' };
+      /* les investissements relèvent du poste budgétaire des immobilisations (compte 218) ; son budget vient de Budgets annuels */
+      var P = TYP.list.filter(function (t) { return typTok(t.comptes).indexOf('218') >= 0; })[0], pb = P ? (bmoOf(BMO_K.bpos, '2026').filter(function (o) { return o.r.cpt === P.id; })[0] || { tot: 0 }).tot : 0;
+      var I = CINV.items.filter(function (i) { return i.st !== 'Annulé'; }), T = 0, E = 0, rows = I.map(function (i) { T += INV_COUNT.indexOf(i.st) >= 0 ? i.mt : 0; var e = invEngLinked(i); E += e; return { c: [i.id + ' — ' + i.des, i.cat, P ? P.nom : '—', i.resp, isoToFr(i.d1) + ' → ' + isoToFr(i.d2), i.mt, e, i.st] }; });
+      return { cols: [['Investissement', 0], ['Catégorie', 0], ['Poste budgétaire', 0], ['Responsable', 0], ['Période', 0], ['Montant prévisionnel', 1], ['Engagé lié', 1], ['Statut', 0]], rows: rows, tot: ['Total planifié', '', '', '', '', T, E, ''], chk: { label: 'Total planifié des investissements proposés, validés, en cours ou réalisés', a: T, b: CINV.items.filter(function (i) { return INV_COUNT.indexOf(i.st) >= 0; }).reduce(function (a, i) { return a + i.mt; }, 0) }, note: P ? 'Budget 2026 du poste « ' + P.nom + ' » (Budgets annuels, budget max) : ' + fmt(pb) + ' MGA.' : '' };
     } },
     { id: 'i2', n: 'Calendrier des investissements par trimestre', pr: ['Entreprise'], fl: [], pdf: true, build: function () {
       var S = CINV.items.filter(function (i) { return ['Validé', 'En cours', 'Réalisé'].indexOf(i.st) >= 0; }), tq = [0, 0, 0, 0];
