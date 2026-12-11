@@ -3457,7 +3457,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
         <div class="head">
           <div>
             <h1>Dépassements et alertes</h1>
-            <p>Détection par ligne, rubrique ou entité selon les seuils configurés</p>
+            <p id="al-sub">Détection par ligne, rubrique ou entité selon les seuils configurés</p>
           </div>
           <div class="actions">
             <select class="field" id="al-level" aria-label="Niveau de détection">
@@ -7193,6 +7193,7 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
     if (name === 'roll' && typeof rollRender === 'function') rollRender();
     if (name === 'prev' && typeof pveRender === 'function') { if (activeCode() === 'ent') pveRender(); else entSwap('prev'); }
     if (name === 'dispo' && typeof dpeRender === 'function') { if (activeCode() === 'ent') dpeRender(); else entSwap('dispo'); }
+    if (name === 'alertes' && typeof alLevels === 'function') alLevels();
     if ((name === 'atr' || name === 'atrt') && typeof atrRender === 'function') atrRender();
     if (name === 'ddir' && typeof ddirRender === 'function') ddirRender();
     if (name === 'clot' && typeof clotRender === 'function') clotRender();
@@ -9737,18 +9738,19 @@ function fmAxes() {
     var body = document.getElementById('al-body');
     body.innerHTML = '';
     var nWarn = 0, nOver = 0;
-    groupsBy(level, 1).forEach(function (g) {
+    (activeCode() === 'ent' && BMO_K[level] ? alAxe(level) : groupsBy(level, 1)).forEach(function (g) {
       var ratio = g.rev ? g.used / g.rev : 0;
-      var key = level + '|' + g.label;
+      var key = level + '|' + g.label, sansBud = !g.rev && g.used > 0;
       var tr = document.createElement('tr');
-      cell(tr, g.label, 'name');
+      var nm = cell(tr, g.label, 'name');
+      if (g.sub) nm.appendChild(cvEl('div', 'hby', g.sub));
       cell(tr, fmt(g.rev), 'num'); cell(tr, fmt(g.used), 'num');
       barCell(tr, ratio);
       var over = g.used - g.rev;
       cell(tr, over > 0 ? fmt(over) : '—', 'num' + (over > 0 ? ' neg' : ''));
       var st = cell(tr, '');
       var act = document.createElement('td');
-      if (ratio > th.o) {
+      if (ratio > th.o || sansBud) {
         if (AUTH[key]) { st.appendChild(badge('Dépassement autorisé', 'b-info')); }
         else {
           nOver++;
@@ -15613,12 +15615,12 @@ var EXEC_REC = [
       var putE = function (gid, list) { var sub = document.querySelector('#' + gid + ' > .sub'); list.forEach(function (e) { var b = document.querySelector('.sub button[data-go="' + e[0] + '"]'); if (!b) return; sub.appendChild(b); if (e[1]) navSetBtn(b, e[1], e[2]); }); };
       putE('g-pcadre', [['cvu', 'Vue d’ensemble', 'Les étapes du cadre, à quoi elles servent et où elles en sont'], ['typc', 'Postes budgétaires', 'Les postes du budget, produits et charges : responsable, plan, comptes, répartition et fourchette de budget'], ['rub', 'Rubrique', 'Les rubriques de l’exercice : compte général, intitulé, produits ou charges, budget min et max'], ['serv', 'Service', 'Les services de l’exercice : compte analytique, intitulé, produits ou charges, budget min et max'], ['hypo', 'Hypothèses économiques', 'Inflation, salaires, taux de change, délais de paiement']]);
       putE('g-budgets', [['camp', 'Campagnes'], ['collecte', 'Collecte'], ['conso', 'Consolidation'], ['arb', 'Validation']]);
-      putE('g-plan', [['bpos'], ['brub'], ['bsrv'], ['perso', 'Plan des salaires', 'Plan de rémunération tenu par les Ressources Humaines'], ['inv', 'Plan d’investissement'], ['fina', 'Financement', 'Emprunts, intérêts et trésorerie de départ'], ['scen', 'Simulations', 'Simulations : scénarios prudent, central et optimiste'], ['revis', 'Révisions'], ['clot', 'Report et clôture', 'Report et clôture de l’exercice']]);
+      putE('g-plan', [['bpos'], ['brub'], ['bsrv'], ['inv', 'Plan d’investissement'], ['fina', 'Financement', 'Emprunts, intérêts et trésorerie de départ'], ['scen', 'Simulations', 'Simulations : scénarios prudent, central et optimiste'], ['revis', 'Révisions'], ['clot', 'Report et clôture', 'Report et clôture de l’exercice']]);
       putE('g-etats', [['etcr', 'Compte de résultat'], ['etbi', 'Bilan'], ['etfl', 'Flux de trésorerie'], ['etra', 'Ratios et rentabilité']]);
       putE('g-suivi', [['exe', 'Réalisation'], ['engage', 'Engagements'], ['real', 'Charges réalisées'], ['decaiss', 'Décaissements'], ['crea', 'Encaissements et créances']]);
       putE('g-rapports', [['chn', 'Du cadrage à la réalisation'], ['ddir'], ['ecarts', 'Analyse des écarts'], ['roll'], ['pluri'], ['alertes'], ['rapports', 'Rapports et exports', 'États à éditer, exports, comparaison de versions et bilan d’exécution']]);
       putE('g-params', [['regime', 'Général', 'Profil, mode de gestion et modules'], ['orga', 'Organisation', 'Directions, services et centres de responsabilité'], ['roles'], ['usr'], ['notifcfg', 'Notifications et échéances'], ['ctrl', 'Alertes et dépassements', 'Alertes et dépassements']]);
-      navSetGroup(document.getElementById('g-pcadre'), 'Cadre de l’entreprise', 'Lettre de cadrage, cadre budgétaire et clés de répartition'); navSetGroup(document.getElementById('g-plan'), 'Budgets annuels', 'Budgets par poste budgétaire, par rubrique et par service, masse salariale, investissements, financement, simulations, révisions et clôture'); navSetGroup(document.getElementById('g-etats'), 'États financiers prévisionnels', 'Compte de résultat, bilan, flux de trésorerie et ratios');
+      navSetGroup(document.getElementById('g-pcadre'), 'Cadre de l’entreprise', 'Lettre de cadrage, cadre budgétaire et clés de répartition'); navSetGroup(document.getElementById('g-plan'), 'Budgets annuels', 'Budgets par poste budgétaire, par rubrique et par service, investissements, financement, simulations, révisions et clôture'); navSetGroup(document.getElementById('g-etats'), 'États financiers prévisionnels', 'Compte de résultat, bilan, flux de trésorerie et ratios');
       var gTr = document.getElementById('g-treso'); if (gTr) gTr.style.display = 'none';
     }
     if (code !== 'prj') return;
@@ -15713,7 +15715,7 @@ var EXEC_REC = [
     regSetVis('.sub button[data-go="regime"]', typeof ACC === 'undefined' || ACC === 'admin');
     regSetVis('.sub button[data-go="circuits"]', circ && adv);
     regSetVis('.sub button[data-go="sources"], .sub button[data-go="bailleurs"], .sub button[data-go="taux"]', code === 'prj' || (cfg.regime === 'projet' && cfg.mods.multi));
-    regSetVis('.sub button[data-go="avini"]', code === 'prj' && cfg.regime === 'projet' && cfg.mods.treso); regSetVis('.sub button[data-go="rep"]', code === 'prj'); regSetVis('.sub button[data-go="revpl"]', code === 'prj'); regSetVis('.sub button[data-go="plana"]', false); regSetVis('.sub button[data-go="sites"]', code === 'prj'); regSetVis('#g-params .sub button[data-go="audit"]', code === 'pub'); regSetVis('.sub button[data-go="usr"]', code === 'prj' || code === 'ent'); regSetVis('.sub button[data-go="roles"]', code === 'prj' || code === 'ent'); regSetVis('.sub button[data-go="echeanc"]', code === 'prj'); regSetVis('.sub button[data-go="alrt"]', code === 'prj'); regSetVis('.sub button[data-go="resu"]', code !== 'ent'); regSetVis('.sub button[data-go="orga"]', code === 'ent'); regSetVis('.sub button[data-go="cadr"]', code === 'ent'); regSetVis('.sub button[data-go="perso"]', code === 'ent'); regSetVis('.sub button[data-go="cles"], .sub button[data-go="conso"], .sub button[data-go="scen"], .sub button[data-go="roll"], .sub button[data-go="ddir"]', code === 'ent'); regSetVis('.sub button[data-go="ansit"]', code === 'prj');
+    regSetVis('.sub button[data-go="avini"]', code === 'prj' && cfg.regime === 'projet' && cfg.mods.treso); regSetVis('.sub button[data-go="rep"]', code === 'prj'); regSetVis('.sub button[data-go="revpl"]', code === 'prj'); regSetVis('.sub button[data-go="plana"]', false); regSetVis('.sub button[data-go="sites"]', code === 'prj'); regSetVis('#g-params .sub button[data-go="audit"]', code === 'pub'); regSetVis('.sub button[data-go="usr"]', code === 'prj' || code === 'ent'); regSetVis('.sub button[data-go="roles"]', code === 'prj' || code === 'ent'); regSetVis('.sub button[data-go="echeanc"]', code === 'prj'); regSetVis('.sub button[data-go="alrt"]', code === 'prj'); regSetVis('.sub button[data-go="resu"]', code !== 'ent'); regSetVis('.sub button[data-go="orga"]', code === 'ent'); regSetVis('.sub button[data-go="cadr"]', code === 'ent'); regSetVis('.sub button[data-go="perso"]', false); regSetVis('.sub button[data-go="cles"], .sub button[data-go="conso"], .sub button[data-go="scen"], .sub button[data-go="roll"], .sub button[data-go="ddir"]', code === 'ent'); regSetVis('.sub button[data-go="ansit"]', code === 'prj');
     if (code === 'prj') regSetVis('#g-rapports .sub button:not(.anp)', false);
     prmMenu(code); if (typeof siteCtxSync === 'function') siteCtxSync();
     regSetVis('#g-params .sub button[data-go="corresp"], #g-params .sub button[data-go="interfaces"]', code === 'pub'); if (code === 'prj' || code === 'ent') regSetVis('#g-params .sub button[data-go="ctpl"]', false); /* projet : la pièce justificative se règle à la création de la campagne */
@@ -20078,6 +20080,21 @@ var EXEC_REC = [
     b.appendChild(dpTiles([['Budget retenu ' + DPE.ex, fmt(T.an) + ' MGA', 'brand', A.bs], ['Engagé en cours + réalisé', fmt(Math.round(T.ce)) + ' MGA', 'n', 'à fin ' + PERS_MOIS[up - 1]], ['Disponible budgétaire', fmt(T.di) + ' MGA', T.di < 0 ? 'warn' : 'ok', DPE.f === 'A' ? 'budget − engagements en cours − réalisé' : 'budget − réalisé'], ['Taux d’exécution', cadrDec(tT * 100) + ' %', 'info', 'réalisé ÷ budget retenu']], { cols: 4 }));
     exeBlk(b, 'Disponible par ' + K.nom, dpMini([K.col, 'Budget min', 'Budget max', 'Budget retenu', 'Engagements', 'Réalisations', 'Paiements', 'Disponible', 'Taux d’exécution'], rows, [1, 2, 3, 4, 5, 6, 7, 8], A.qn ? 'Aucun élément ne contient « ' + DPE.q.trim() + ' ».' : K.vide + ' dans le Cadre de l’entreprise.'), 'Engagements, réalisations et paiements cumulés à fin ' + PERS_MOIS[up - 1] + ' ' + DPE.ex + '. ' + A.K.aide);
   }
+  /* ----- Alertes : en Entreprise, détection par poste budgétaire, rubrique ou service (mêmes données que Disponibilités) ----- */
+  var AL_PRJ = [['ligne', 'Par ligne'], ['rub', 'Par rubrique'], ['ent', 'Par entité']], AL_ENT = [['bpos', 'Par Poste Budgétaire'], ['brub', 'Par Rubrique'], ['bsrv', 'Par Service']];
+  function alLevels() {
+    var sel = document.getElementById('al-level'), on = activeCode() === 'ent', L = on ? AL_ENT : AL_PRJ, cur = sel.value;
+    sel.innerHTML = ''; L.forEach(function (o) { var x = cvEl('option', null, o[1]); x.value = o[0]; sel.appendChild(x); });
+    sel.value = L.some(function (o) { return o[0] === cur; }) ? cur : L[0][0];
+    document.getElementById('al-sub').textContent = on ? 'Détection par poste budgétaire, rubrique ou service selon les seuils configurés' : 'Détection par ligne, rubrique ou entité selon les seuils configurés';
+    alMsg(null); renderAlerts(false);
+  }
+  /* un élément par poste, rubrique ou service : budget retenu (max) et engagé en cours + réalisé à date */
+  function alAxe(level) {
+    var S = { ex: DPE.ex, kind: 'liq', upto: DPE.upto, axe: level, base: 'max', nat: 'charges', q: '' }, A = exeAxe(S);
+    S.kind = 'eng'; var AE = exeAxe(S);
+    return A.G.charges.it.filter(function (z) { return !z.nr; }).map(function (z) { var en = exeTwin(AE, 'charges', z).re; return { label: z.lib, sub: z.sub, rev: z.an, used: z.re + Math.max(en - z.re, 0) }; });
+  }
   /* ----- Entreprise : écrans regroupés sous une même entrée du menu (onglets en haut de page) ----- */
   var ENT_TABS = [
     [['rapports', 'États à éditer'], ['exports', 'Exports'], ['vcmp', 'Comparaison de versions'], ['cadm', 'Bilan d’exécution']],
@@ -20152,7 +20169,7 @@ var EXEC_REC = [
           { key: 'g-pcadre', label: 'Cadre de l’entreprise', kids: [['cvu', 'Vue d’ensemble', 'elab'], ['typc', 'Postes budgétaires', 'elab'], ['rub', 'Rubrique', 'elab'], ['serv', 'Service', 'elab'], ['hypo', 'Hypothèses économiques', 'elab']] },
           { key: 'g-atr', label: 'Atterrissage', kids: [['atr', 'Atterrissage de l’exercice', 'ana']] },
           { key: 'g-budgets', label: 'Élaboration', kids: [['camp', 'Campagnes', 'elab'], ['collecte', 'Collecte', 'elab'], ['conso', 'Consolidation', 'elab'], ['arb', 'Validation', 'elab']] },
-          { key: 'g-plan', label: 'Budgets annuels', kids: [['bpos', 'Budget par Poste Budgétaire', 'elab'], ['brub', 'Budget par rubrique', 'elab'], ['bsrv', 'Budget par Service', 'elab'], ['perso', 'Plan des salaires', 'elab'], ['inv', 'Plan d’investissement', 'elab'], ['fina', 'Financement', 'elab'], ['scen', 'Simulations', 'elab'], ['revis', 'Révisions', 'elab'], ['clot', 'Report et clôture', 'elab']] },
+          { key: 'g-plan', label: 'Budgets annuels', kids: [['bpos', 'Budget par Poste Budgétaire', 'elab'], ['brub', 'Budget par rubrique', 'elab'], ['bsrv', 'Budget par Service', 'elab'], ['inv', 'Plan d’investissement', 'elab'], ['fina', 'Financement', 'elab'], ['scen', 'Simulations', 'elab'], ['revis', 'Révisions', 'elab'], ['clot', 'Report et clôture', 'elab']] },
           { key: 'g-etats', label: 'États financiers prévisionnels', kids: [['etcr', 'Compte de résultat', 'ana'], ['etbi', 'Bilan', 'ana'], ['etfl', 'Flux de trésorerie', 'ana'], ['etra', 'Ratios et rentabilité', 'ana']] },
           { key: 'g-suivi', label: 'Exécution', kids: [['exe', 'Réalisation', 'ecr'], ['engage', 'Engagements', 'ecr'], ['real', 'Charges réalisées', 'ecr'], ['decaiss', 'Décaissements', 'ecr'], ['crea', 'Encaissements et créances', 'ecr']] },
           { key: 'g-rapports', label: 'Analyses', kids: [['chn', 'Du cadrage à la réalisation', 'ana'], ['ddir', 'Tableau de bord', 'ana'], ['ecarts', 'Analyse des écarts', 'ana'], ['roll', 'Prévisions glissantes', 'ana'], ['pluri', 'Suivi pluriannuel', 'ana'], ['alertes', 'Alertes', 'ana'], ['rapports', 'Rapports et exports', 'ana']] },
