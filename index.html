@@ -18938,6 +18938,7 @@ var EXEC_REC = [
   }
   function renderDash() {
     if (typeof DP !== 'undefined' && DP && typeof dashPrj === 'function' && activeCode() === 'prj') { dashPrj(); return; }
+    if (typeof dashEnt === 'function' && activeCode() === 'ent') { dashEnt(); return; }
     if (typeof dashTitles === 'function' && typeof DP !== 'undefined' && DP) { dashTitles(false); document.getElementById('db-kpis').className = 'kpis'; }
     var prof = document.getElementById('db-prof').value || 'Tous les profils';
     var exv = document.getElementById('db-ex').value;
@@ -24693,11 +24694,14 @@ var EXEC_REC = [
   (function () { var host = document.getElementById('v-ana').parentNode, tm; new MutationObserver(function () { clearTimeout(tm); tm = setTimeout(expAuto, 30); }).observe(host, { childList: true, subtree: true }); })();
 
   /* ----- Tableau de bord du projet : chiffres tirés des écrans de détail (PTBA validé, compte administratif, trésorerie, plans) ----- */
-  function dashTitles(prj) {
-    var h = document.querySelector('#v-dashboard .head p'), h1 = document.getElementById('db-status').previousElementSibling, h2 = document.getElementById('db-bars-t');
+  function dashTitles(prj, ent) {
+    var h = document.querySelector('#v-dashboard .head p'), h1 = document.getElementById('db-status').previousElementSibling, h2 = document.getElementById('db-bars-t'), cv = document.getElementById('db-curve'), kp = document.getElementById('db-kpis');
     if (prj) { h.textContent = 'Budget validé, exécution de la dépense, trésorerie et alertes du projet : chiffres cohérents avec les écrans de détail'; h1.firstChild.nodeValue = 'Chaîne de la dépense '; h2.textContent = 'Engagement par ligne du PTBA'; }
+    else if (ent) { h.textContent = 'Budget, réalisé et atterrissage de l’exercice par poste budgétaire, rubrique ou service : chiffres cohérents avec les écrans de détail'; h1.firstChild.nodeValue = 'Cadre de l’entreprise '; }
     else { h.textContent = 'Budgets, exécution, alertes et échéances selon votre profil d’accès — chiffres cohérents avec les écrans de détail'; h1.firstChild.nodeValue = 'Budgets par statut '; }
-    ['db-prof', 'db-ex', 'db-per'].forEach(function (id) { document.getElementById(id).style.display = prj ? 'none' : ''; }); ['db-curve', 'db-axes'].forEach(function (id) { document.getElementById(id).hidden = !prj; });
+    ['db-prof', 'db-ex', 'db-per'].forEach(function (id) { document.getElementById(id).style.display = prj || ent ? 'none' : ''; }); cv.hidden = !(prj || ent); document.getElementById('db-axes').hidden = !prj;
+    /* Entreprise : le graphique de l'exercice ouvre le tableau de bord, avant les chiffres clés */
+    cv.parentNode.insertBefore(cv, ent ? kp : kp.nextSibling);
   }
   function dashPrj() {
     dpSeed(); dashTitles(true); anaDash();
@@ -24738,6 +24742,41 @@ var EXEC_REC = [
     var tb = document.getElementById('db-tasks'); tb.innerHTML = '';
     if (!tk2.length) tb.appendChild(cvEl('div', 'hint', 'Aucune tâche en attente.'));
     tk2.forEach(function (x) { var row = cvEl('div', 'list-row'); row.style.alignItems = 'center'; var d = cvEl('div'); d.appendChild(cvEl('b', null, x.t)); d.appendChild(cvEl('div', 'hby', x.s)); row.appendChild(d); var b = cvEl('button', 'btn small', 'Ouvrir'); b.type = 'button'; b.style.marginLeft = 'auto'; b.addEventListener('click', function () { show(x.go); }); row.appendChild(b); tb.appendChild(row); });
+  }
+  /* ----- Tableau de bord de l'entreprise : le graphique de l'exercice en tête, puis les chiffres des écrans par poste budgétaire, rubrique ou service (axe et budget de référence de Paramètres › Général) ----- */
+  function dashEnt() {
+    guUse('ent'); dashTitles(false, true);
+    var k0 = REG.ent.axe || 'bpos', K = BMO_K[k0], S = { ex: '2026', kind: 'liq', upto: 0, axe: k0, base: REG.ent.base || 'max', nat: 'tous', q: '' }, A = exeAxe(S), C = A.G.charges.T, L = A.G.charges.it, cm = A.upto - 1;
+    /* les postes budgétaires n'ont pas de produits : les ventes se lisent alors sur les rubriques de produits */
+    if (!A.G.produits.it.length) S.axe = 'brub'; var P = exeAxe(S).G.produits.T;
+    /* charges cumulées : budget saisi par mois (Budgets annuels), réalisé importé jusqu'à l'arrêté, puis atterrissage au rythme des mois saisis */
+    var bm = z12(), rm = z12(), cb = [], cr = [], sb = 0, sr = 0; L.forEach(function (z) { z.m.forEach(function (v, i) { bm[i] += v; }); z.rm.forEach(function (v, i) { rm[i] += v; }); });
+    for (var i = 0; i < 12; i++) { sb += bm[i]; cb.push(Math.round(sb)); sr += rm[i]; cr.push(i <= cm ? Math.round(sr) : null); }
+    var land = cb.map(function (v, i) { return i < cm ? null : cr[cm] + v - cb[cm]; }), b = document.getElementById('db-curve-b'); b.innerHTML = '';
+    document.getElementById('db-curve-n').textContent = 'exercice ' + A.ex + ' · charges ' + K.titre + ' · ' + A.bs + ' · situation à fin ' + PERS_MOIS[cm];
+    b.appendChild(anaChart([{ name: 'Budget des charges (cumul)', color: DPC.brand, dash: true, data: cb }, { name: 'Réalisé (cumul)', color: DPC.ok, data: cr }, { name: 'Atterrissage jusqu’à la fin', color: DPC.warn, dash: true, data: land }], cm, [{ i: cm, v: cb[cm], c: DPC.brand, t: 'Budget à date' }, { i: cm, v: cr[cm], c: DPC.ok, t: 'Vous êtes ici' }]));
+    var d = cvEl('div'); d.style.marginTop = '12px'; d.appendChild(dpDl([['Budget à date', fmt(cb[cm]) + ' MGA'], ['Réalisé', fmt(cr[cm]) + ' MGA · ' + anaPc(cr[cm], cb[cm])], ['Écart', anaSg(cr[cm] - cb[cm]) + ' MGA'], ['Budget de l’exercice', fmt(cb[11]) + ' MGA'], ['Atterrissage fin d’exercice', fmt(Math.round(land[11])) + ' MGA'], ['Axe et budget de référence', K.col + ' · ' + A.bs + ' (Paramètres › Général)']])); b.appendChild(d);
+    var bt = cvEl('button', 'btn small', 'Voir l’atterrissage'); bt.type = 'button'; bt.style.marginTop = '10px'; bt.addEventListener('click', function () { ATRV.axe = k0; show('atr'); }); b.appendChild(bt);
+    var k = document.getElementById('db-kpis'); k.innerHTML = ''; k.className = '';
+    k.appendChild(dpTiles([['Budget des charges ' + A.ex, fmt(C.an) + ' MGA', 'brand'], ['Charges réalisées · ' + anaPc(C.re, C.an), fmt(C.re) + ' MGA', 'info'], ['Produits réalisés · ' + anaPc(P.re, P.an), fmt(P.re) + ' MGA', 'ok'], ['Résultat réalisé', fmt(P.re - C.re) + ' MGA', P.re - C.re >= 0 ? 'ok' : 'ko']], { cols: 4 }));
+    /* Cadre de l'entreprise : où en sont les postes, les rubriques et les services de l'exercice, et les révisions */
+    var sb2 = document.getElementById('db-status'); sb2.innerHTML = ''; document.getElementById('db-status-n').textContent = 'exercice ' + A.ex;
+    [TYP_K, RUB_K, SRV_K].forEach(function (Q) { var row = cvEl('div', 'list-row'), n = cvEl('b', null, String(catList(Q, A.ex).length)), l = cvEl('span', null, Q.Nom + 's'); row.style.alignItems = 'center'; l.style.marginLeft = '12px'; n.style.marginLeft = 'auto'; row.appendChild(catBadge(Q, A.ex)); row.appendChild(l); row.appendChild(n); sb2.appendChild(row); });
+    var rv = REVS.filter(function (r) { return r.st === 'Brouillon' || r.st === 'En validation'; }), rr = cvEl('div', 'list-row'), rl = cvEl('span', null, 'Révisions en cours'), rn = cvEl('b', null, String(rv.length)); rr.style.alignItems = 'center'; rl.style.marginLeft = '12px'; rn.style.marginLeft = 'auto'; rr.appendChild(badge(rv.length ? 'À traiter' : 'Aucune', rv.length ? 'b-info' : 'b-ok')); rr.appendChild(rl); rr.appendChild(rn); sb2.appendChild(rr);
+    /* réalisé comparé au prévu à date, élément par élément */
+    document.getElementById('db-bars-t').textContent = 'Réalisé comparé au prévu à date ' + K.titre;
+    var bb = document.getElementById('db-bars'); bb.innerHTML = '';
+    L.filter(function (z) { return !z.nr; }).forEach(function (z) { var r = z.pd ? z.re / z.pd : 0, row = cvEl('div', 'bar-row'), tk = cvEl('div', 'track'), fl = cvEl('div', 'fill' + (!z.pd && z.re || r > 1.05 ? ' ko' : (r > 1 ? ' warn' : ''))); fl.style.width = (z.pd ? Math.min(100, Math.round(r * 100)) : (z.re ? 100 : 0)) + '%'; tk.appendChild(fl); row.appendChild(cvEl('span', null, z.lib)); row.appendChild(tk); row.appendChild(cvEl('span', 'num', z.pd ? pctf(r) : (z.re ? 'Sans budget' : '—'))); bb.appendChild(row); });
+    /* alertes : dépassements et seuils de l'axe, tâches en retard */
+    var th = thr(), al = [];
+    alAxe(k0).forEach(function (g) { var r = g.rev ? g.used / g.rev : 0; if (!g.rev && g.used > 0) al.push({ k: 'ko', b: 'Dépassement', m: K.col + ' « ' + g.label + ' » : ' + md(g.used) + ' consommés sans budget' }); else if (r > th.o) al.push({ k: 'ko', b: 'Dépassement', m: K.col + ' « ' + g.label + ' » à ' + pctf(r) + ' du budget' }); else if (r >= th.w) al.push({ k: 'warn', b: 'Alerte seuil', m: K.col + ' « ' + g.label + ' » à ' + pctf(r) + ' du budget' }); });
+    var lt = visibleTasks().filter(function (t) { return t.late > 0; }); if (lt.length) al.push({ k: 'ko', b: 'Retard', m: pl(lt.length, 'tâche') + ' en retard, dont ' + lt.filter(function (t) { return t.escal; }).length + ' escaladée(s)' });
+    var ab = document.getElementById('db-alerts'); ab.innerHTML = ''; if (!al.length) ab.appendChild(cvEl('div', 'hint', 'Aucune alerte pour cet exercice.'));
+    al.forEach(function (x) { var row = cvEl('div', 'list-row'); row.style.alignItems = 'center'; row.appendChild(badge(x.b, x.k === 'ko' ? 'b-ko' : 'b-warn')); row.appendChild(cvEl('div', null, x.m)); ab.appendChild(row); });
+    /* tâches : les plus proches de leur échéance, celles du menu Tâches */
+    var tk2 = visibleTasks().filter(function (t) { return t.st !== 'Terminée'; }).sort(function (a, c) { return (c.late > 0) - (a.late > 0) || (a.due < c.due ? -1 : 1); }).slice(0, 6), tb = document.getElementById('db-tasks'); tb.innerHTML = '';
+    if (!tk2.length) tb.appendChild(cvEl('div', 'hint', 'Aucune tâche en attente.'));
+    tk2.forEach(function (x) { var row = cvEl('div', 'list-row'), d2 = cvEl('div'), o = cvEl('button', 'btn small', 'Ouvrir'); row.style.alignItems = 'center'; d2.appendChild(cvEl('b', null, x.title)); d2.appendChild(cvEl('div', 'hby', x.step + ' · ' + x.who)); row.appendChild(d2); o.type = 'button'; o.style.marginLeft = 'auto'; o.addEventListener('click', function () { x.open(); }); row.appendChild(o); tb.appendChild(row); });
   }
   /* ----- Suivi de l'exécution : engagements, réalisations, paiements et encaissements, venus de la comptabilité, d'un fichier ou d'une saisie directe, puis rapprochés du compte administratif ----- */
   var SX = { kind: 'eng', items: null, seq: 0, log: [], extra: null };
