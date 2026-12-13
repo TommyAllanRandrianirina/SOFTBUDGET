@@ -5136,6 +5136,8 @@ body.sb-auth{ height:auto; min-height:100%; background:#F5F7F9; }
           <div class="panel" style="margin-bottom:14px"><h2>Configuration par profil</h2><div class="body">
             <div class="fgrid">
               <div id="reg-modebox" class="full" hidden><label>Mode de gestion</label><div class="seg" id="reg-modeseg"><button type="button" data-mode="Simple">Simple</button><button type="button" data-mode="Avancé">Avancé</button></div><div class="hint" id="reg-modehint"></div></div>
+              <div id="reg-axebox" hidden><label for="reg-axe">Axe d’analyse par défaut</label><select id="reg-axe" class="field"></select></div>
+              <div id="reg-basebox" hidden><label for="reg-base">Budget de référence par défaut</label><select id="reg-base" class="field"></select></div>
               <div id="reg-profbox"><label for="reg-prof">Profil</label><select id="reg-prof" class="field"></select><div class="hint" id="reg-mode"></div></div>
               <div id="reg-regbox"><label for="reg-regime">Régime d’exécution</label><select id="reg-regime" class="field"></select><div class="hint" id="reg-regime-h"></div></div>
               <div class="full"><label>Modules activés</label><div id="reg-mods" style="display:flex;flex-direction:column;gap:8px"></div></div>
@@ -15571,7 +15573,7 @@ var EXEC_REC = [
   var REGIMES = { importe: 'Suivi importé', projet: 'Circuit projet bailleur', 'public': 'Circuit public classique' };
   var REG_NAMES = { ent: 'Entreprise', pub: 'Entité publique', prj: 'Projet / Programme' };
   var REG = {
-    ent: { regime: 'importe', mods: { treso: true, cadm: false, pluri: true, multi: false, sync: true } },
+    ent: { regime: 'importe', mods: { treso: true, cadm: false, pluri: true, multi: false, sync: true, atr: true, etats: true, inv: true, acct: true }, axe: 'bpos', base: 'max' },
     pub: { regime: 'public', mods: { treso: true, cadm: true, pluri: true, multi: false, sync: true } },
     prj: { regime: 'projet', mods: { treso: true, cadm: true, pluri: true, multi: true, sync: true } }
   };
@@ -15768,6 +15770,8 @@ var EXEC_REC = [
     /* Entreprise : écrans regroupés sous une autre entrée (onglets) ou intégrés ailleurs */
     regSetVis('.sub button[data-go="clot"], .sub button[data-go="serv"], .sub button[data-go="hypo"], .sub button[data-go="typc"], .sub button[data-go="rub"], .sub button[data-go="cvu"], .sub button[data-go="bpos"], .sub button[data-go="brub"], .sub button[data-go="bsrv"], .sub button[data-go="exe"], .sub button[data-go="chn"]', code === 'ent'); regSetVis('.sub button[data-go="repc"], .sub button[data-go="cash"], .sub button[data-go="encaiss"]', false); regSetVis('.sub button[data-go="etcr"], .sub button[data-go="etbi"], .sub button[data-go="crea"]', code === 'ent'); regSetVis('.sub button[data-go="fina"], .sub button[data-go="etfl"], .sub button[data-go="etra"]', code === 'ent' && adv);
     var invLink = document.getElementById('inv-link'); if (invLink && invLink.closest('label')) invLink.closest('label').hidden = code === 'ent';
+    /* Entreprise : modules de Paramètres › Général (atterrissage, états financiers, plan d'investissement, synchronisation SoftAccounting) */
+    if (code === 'ent') { regSetVis('#g-atr', cfg.mods.atr !== false); regSetVis('#g-etats', cfg.mods.etats !== false); regSetVis('.sub button[data-go="inv"]', cfg.mods.inv !== false); regSetVis('#rub-sync, #serv-sync', cfg.mods.acct !== false); }
     if (code === 'ent') { regSetVis('.sub button[data-go="dispo"], .sub button[data-go="prev"], .sub button[data-go="bkdec"], .sub button[data-go="bkdvr"], .sub button[data-go="vcmp"], .sub button[data-go="cadm"], .sub button[data-go="exports"], .sub button[data-go="appr"], .sub button[data-go="trev"], .sub button[data-go="rclot"], .sub button[data-go="params"], .sub button[data-go="droits"], .sub button[data-go="audit"], .sub button[data-go="corresp"], .sub button[data-go="interfaces"], .sub button[data-go="circuits"]', false); regSetVis('.sub button[data-go="conso"]', adv && cfg.mods.elab !== false); regSetVis('.sub button[data-go="bud"]', false); } else { regSetVis('.sub button[data-go="bud"]', true); }
   }
   var CAD_SOON = {
@@ -16156,6 +16160,8 @@ var EXEC_REC = [
     var pj = (code === 'prj' || code === 'ent') && activeCode() === code, isPrj = code === 'prj';
     document.getElementById('reg-prev').closest('.panel').style.display = pj ? 'none' : '';
     document.getElementById('reg-modebox').hidden = !pj; document.getElementById('reg-profbox').hidden = pj; document.getElementById('reg-regbox').hidden = pj;
+    var ax = document.getElementById('reg-axe'), bs = document.getElementById('reg-base'); document.getElementById('reg-axebox').hidden = document.getElementById('reg-basebox').hidden = !(pj && !isPrj);
+    ax.innerHTML = Object.keys(BMO_K).map(function (k) { return '<option value="' + k + '"' + (k === (cfg.axe || 'bpos') ? ' selected' : '') + '>' + BMO_K[k].col + '</option>'; }).join(''); bs.innerHTML = EXE_BASE.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (cfg.base || 'max') ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
     var rh = document.querySelector('#v-regime .head h1'), rp = document.querySelector('#v-regime .head p'); if (rh) rh.textContent = pj ? 'Général' : 'Régime et modules'; if (rp) rp.textContent = pj ? 'Le mode de gestion ' + (isPrj ? 'du projet' : 'de l’entreprise') + ' et les modules activés. Le choix du profil se fait avec le sélecteur SoftBudget en haut.' : 'Le menu se compose à partir du profil, du mode et du régime d’exécution. Chaque module s’active séparément.';
     var cc = document.querySelector('#crumbs .current'); if (pj && cc && document.getElementById('v-regime').classList.contains('on')) cc.textContent = 'Général';
     document.querySelectorAll('#reg-modeseg button').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === cfg.mode); });
@@ -16166,7 +16172,7 @@ var EXEC_REC = [
     var circ = cfg.regime !== 'importe';
     if (!circ) { cfg.mods.cadm = false; cfg.mods.multi = false; cfg.mods.sync = true; }
     var M = [['treso', 'Trésorerie bancaire', 'Comptes, budgets de décaissement, relevés et rapprochement', false], ['cadm', 'Saisie dans le compte administratif', 'Première méthode de suivi : engagements, liquidations, mandats et paiements saisis dans SoftBudget — nécessite un circuit natif', !circ], ['sync', 'Synchronisation ou import des données d’exécution', 'Seconde méthode : comptabilité ou fichier Excel. Activée avec la saisie, elle ajoute le rapprochement des deux sources', !circ], ['pluri', 'Suivi pluriannuel', 'Suivi budgétaire sur plusieurs exercices (Analyses)', false], ['multi', 'Multi-bailleurs et multi-devises', 'Sources de financement et taux de change — circuit projet uniquement', cfg.regime !== 'projet']];
-    if (pj && !isPrj) { var sme = cfg.mode === 'Simple'; cfg.mods.sync = true; cfg.mods.cadm = false; cfg.mods.multi = false; M = [['elab', 'Élaboration', 'Campagnes, collecte auprès des centres et validation des budgets — mode Avancé seulement', sme, sme], ['treso', 'Trésorerie', 'Plan de trésorerie, relevés bancaires et rapprochement', false], ['sync', 'Exécution : import des réalisations', 'Réalisations importées de la comptabilité ou d’un fichier Excel — toujours activé', true, false, true], ['pluri', 'Suivi pluriannuel', 'Menu Analyses : suivi sur plusieurs exercices', false]]; }
+    if (pj && !isPrj) { var sme = cfg.mode === 'Simple'; cfg.mods.sync = true; cfg.mods.cadm = false; cfg.mods.multi = false; M = [['elab', 'Élaboration', 'Campagnes, collecte auprès des centres et validation des budgets — mode Avancé seulement', sme, sme], ['acct', 'Synchronisation SoftAccounting', 'Rubriques (comptes généraux) et services (comptes analytiques) repris des plans de SoftAccounting', false], ['atr', 'Atterrissage', 'Atterrissage de l’exercice par poste budgétaire, par rubrique ou par service', false], ['inv', 'Plan d’investissement', 'Menu Budgets annuels : investissements rattachés aux postes, rubriques et services', false], ['etats', 'États financiers prévisionnels', 'Compte de résultat, bilan, flux de trésorerie et ratios', false], ['sync', 'Exécution : import des réalisations', 'Réalisations importées de la comptabilité ou d’un fichier Excel — toujours activé', true, false, true], ['pluri', 'Suivi pluriannuel', 'Menu Analyses : suivi sur plusieurs exercices', false]]; }
     if (pj && isPrj) { var sm = cfg.mode === 'Simple'; M = [['elab', 'Élaboration', 'Campagnes, collecte et validation des budgets — mode Avancé seulement', sm, sm], ['cadm', 'Compte administratif', 'Engagements, liquidations, ordonnancement et paiements saisis dans SoftBudget — mode Avancé seulement', sm, sm], ['sync', 'Exécution : synchronisation et import', 'Données d’exécution venant de la comptabilité ou d’un fichier Excel — toujours activé', true, false, true], ['pluri', 'Suivi pluriannuel', 'Menu Analyses : suivi sur plusieurs exercices — toujours activé', true, false, true], ['multi', 'Bailleurs, sources de financement et taux de change', 'Menus du Cadre du projet pour le multi-bailleurs et les devises — toujours activé', true, false, true]]; cfg.mods.sync = cfg.mods.pluri = cfg.mods.multi = true; } /* projet : plus de trésorerie bancaire, modules nommés comme les menus */
     document.getElementById('reg-mods').innerHTML = M.map(function (m) { return '<label class="chk"' + (m[3] && !m[5] ? ' style="opacity:.55"' : '') + '><input type="checkbox" data-mod="' + m[0] + '"' + (cfg.mods[m[0]] && !m[4] ? ' checked' : '') + (m[3] ? ' disabled' : '') + '> <b>' + m[1] + '</b> <span style="color:#5B606D">— ' + m[2] + '</span></label>'; }).join('');
     document.querySelectorAll('#reg-mods input').forEach(function (i) { i.addEventListener('change', function () { cfg.mods[i.dataset.mod] = i.checked; regDraw(); }); });
@@ -16174,7 +16180,10 @@ var EXEC_REC = [
     document.getElementById('reg-pn').textContent = '· ' + REG_NAMES[code] + (JSON.stringify(cfg) !== JSON.stringify(saved) ? ' — modifications non enregistrées' : '');
     document.getElementById('reg-prev').innerHTML = pv.map(function (g) { return g.items.map(function (it, i) { return '<tr><td class="name">' + (i === 0 ? escH(g.g) : '') + '</td><td>' + escH(it[0]) + '</td><td style="text-align:center">' + (it[1] ? '✔' : '<span style="color:#9AA0AC">–</span>') + '</td><td style="text-align:center">' + (it[2] ? '✔' : '<span style="color:#9AA0AC">–</span>') + '</td></tr>'; }).join(''); }).join('');
   }
+  /* Entreprise : l'axe et le budget de référence choisis dans Général deviennent ceux de chaque écran d'analyse */
+  function regEntAxe(c) { [EXE, ATRV, DDIR, DPE, PVE, ROLLV, SCENV, rpFil].forEach(function (S) { S.axe = c.axe || 'bpos'; S.base = c.base || 'max'; }); }
   document.querySelectorAll('#reg-modeseg button').forEach(function (b) { b.addEventListener('click', function () { if (!REGD || REGD.mode === undefined) return; REGD.mode = b.dataset.mode; regDraw(); }); });
+  ['reg-axe', 'reg-base'].forEach(function (id) { document.getElementById(id).addEventListener('change', function () { REGD[id.slice(4)] = this.value; regDraw(); }); });
   document.getElementById('reg-prof').addEventListener('change', function () { REGD = bkClone(REG[this.value]); document.getElementById('reg-err').textContent = ''; regDraw(); });
   document.getElementById('reg-regime').addEventListener('change', function () { REGD.regime = this.value; if (this.value === 'projet') { REGD.mods.cadm = true; REGD.mods.multi = true; } if (this.value === 'public') { REGD.mods.cadm = true; REGD.mods.multi = false; } regDraw(); });
   document.getElementById('reg-cancel').addEventListener('click', function () { REGD = bkClone(REG[document.getElementById('reg-prof').value]); document.getElementById('reg-err').textContent = ''; regDraw(); });
@@ -16190,6 +16199,7 @@ var EXEC_REC = [
     REG[code] = bkClone(nw);
     if ((code === 'prj' || code === 'ent') && nw.mode && nw.mode !== modes[code]) { modes[code] = nw.mode; auditAdd('Configuration', 'Général', 'Mode de gestion ' + (code === 'prj' ? 'du projet' : 'de l’entreprise') + ' : ' + nw.mode); refreshProfiles(); }
     auditAdd('Configuration', 'Régime et modules', REG_NAMES[code] + ' : ' + REGIMES[nw.regime] + ' · modules ' + Object.keys(nw.mods).filter(function (k) { return nw.mods[k]; }).join(', '));
+    if (code === 'ent') regEntAxe(nw);
     applyRegime();
     bkMsg('reg-msg', 'Configuration enregistrée pour ' + REG_NAMES[code] + '.' + (added.length ? ' Entrées ajoutées : ' + added.join(', ') + '.' : '') + (removed.length ? ' Entrées retirées : ' + removed.join(', ') + '.' : '') + (code !== activeCode() ? ' Elle s’appliquera quand ce profil sera actif.' : ''), 'ok');
     regRender();
