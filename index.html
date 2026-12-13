@@ -20200,7 +20200,7 @@ var EXEC_REC = [
   function alAxe(level) {
     var S = { ex: DPE.ex, kind: 'liq', upto: DPE.upto, axe: level, base: 'max', nat: 'charges', q: '' }, A = exeAxe(S);
     S.kind = 'eng'; var AE = exeAxe(S);
-    return A.G.charges.it.filter(function (z) { return !z.nr; }).map(function (z) { var en = exeTwin(AE, 'charges', z).re; return { label: z.lib, sub: z.sub, rev: z.an, used: z.re + Math.max(en - z.re, 0) }; });
+    return A.G.charges.it.filter(function (z) { return !z.nr; }).map(function (z) { var en = exeTwin(AE, 'charges', z).re; return { cpt: z.cpt, label: z.lib, sub: z.sub, rev: z.an, used: z.re + Math.max(en - z.re, 0) }; });
   }
   /* ----- Entreprise : écrans regroupés sous une même entrée du menu (onglets en haut de page) ----- */
   var ENT_TABS = [
@@ -21540,7 +21540,7 @@ var EXEC_REC = [
   };
   var SVC = true;
   var READ = {};
-  var tkF = { type: 'Tous les types', st: 'En attente', due: 'Toutes', bud: 'Tous les budgets' };
+  var tkF = { type: 'Tous les types', st: 'En attente', due: 'Toutes', bud: 'Tous les budgets', bpos: '', brub: '', bsrv: '' };
   var DLTO = ['Direction Générale', 'Direction Financière', 'Responsable de campagne', 'Comité de pilotage'];
 
   function addDays(iso, n) { var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
@@ -21574,7 +21574,7 @@ var EXEC_REC = [
   function buildTasksAll() {
     var T = [];
     function add(o) { var d = DL[o.dl]; o.late = 0; o.escal = false; o.escTo = d ? d.to : ''; if (o.st !== 'Terminée') { var l = diffDays(o.due, TODAY); if (l > 0) { o.late = l; o.escal = !!(d && d.act && SVC && l >= d.esc); } } T.push(o); }
-    ecItems(PER['Année 2026 (cumul)'], 'Année 2026 (cumul)').forEach(function (it) {
+    if (activeCode() !== 'ent') ecItems(PER['Année 2026 (cumul)'], 'Année 2026 (cumul)').forEach(function (it) {
     var rec = EC[it.key], done = !!(rec && rec.st === 'Expliqué');
     add({ id: 'ecr-' + it.key, type: 'Écart', title: 'Expliquer l’écart « ' + it.c + ' — ' + it.l + ' » (' + it.type.toLowerCase() + ')', budget: 'BUD-2026-001 — Budget général 2026', prof: names[activeCode()], due: addDays(TODAY, 7), st: done ? 'Terminée' : (rec && rec.st === 'Relancé' ? 'En cours' : 'À faire'), need: 'Modification', who: it.resp, step: done ? 'Écart expliqué' : 'Écart · ' + (rec && rec.st === 'Relancé' ? 'relancé' : 'à expliquer'), open: function () { show('ecarts'); ecOpen(it.key); } });
   });
@@ -21594,7 +21594,7 @@ var EXEC_REC = [
     });
     REVS.forEach(function (rv) {
       var st = rv.st === 'Approuvée' || rv.st === 'Rejetée' ? 'Terminée' : 'À faire';
-      add({ id: 'rev-' + rv.code, type: rv.st === 'En validation' ? 'Contrôle' : 'Révision', title: (rv.st === 'En validation' ? 'Valider la révision ' : (st === 'Terminée' ? 'Révision traitée ' : 'Compléter la révision ')) + rv.code, budget: 'BUD-2026-001 — Budget général 2026', prof: 'Entreprise', due: addDays(f2i(rv.on), DL['Révision budgétaire'].days), st: st, need: rv.st === 'En validation' ? 'Validation' : 'Modification', who: rv.st === 'En validation' ? 'Direction Financière' : rv.by, step: rv.type + ' · ' + rv.st.toLowerCase(), dl: 'Révision budgétaire', open: function () { show('revis'); openRev(rv.code); } });
+      add({ id: 'rev-' + rv.code, type: rv.st === 'En validation' ? 'Contrôle' : 'Révision', title: (rv.st === 'En validation' ? 'Valider la révision ' : (st === 'Terminée' ? 'Révision traitée ' : 'Compléter la révision ')) + rv.code, budget: 'BUD-2026-001 — Budget général 2026', ax: (rv.lines || []).filter(function (l) { return l.k; }).map(function (l) { return tkEl(l.k, l.c); }), prof: 'Entreprise', due: addDays(f2i(rv.on), DL['Révision budgétaire'].days), st: st, need: rv.st === 'En validation' ? 'Validation' : 'Modification', who: rv.st === 'En validation' ? 'Direction Financière' : rv.by, step: rv.type + ' · ' + rv.st.toLowerCase(), dl: 'Révision budgétaire', open: function () { show('revis'); openRev(rv.code); } });
     });
     PT.versions.forEach(function (v) {
       if (v.st === 'Remplacée') return;
@@ -21608,12 +21608,39 @@ var EXEC_REC = [
       add({ id: 'cv-' + r.id, type: 'Validation', title: 'Valider la campagne consolidée « ' + cc.lib + ' »', budget: bud2, prof: cc.prof, due: addDays(TODAY, 5), st: pend2 ? 'À faire' : 'Terminée', need: 'Validation', who: r.validator, step: 'Validation · ' + r.st.toLowerCase(), dl: 'Validation d’un budget', open: function () { show('taches'); cvOpenDecision(r.id); } });
     });
     if (ARB.length) add({ id: 'arb', type: 'Arbitrage', title: 'Finaliser l’arbitrage et le budget final', budget: 'BUD-2027-001 — Budget 2027 — Ministère de l’Éducation', prof: 'Entité publique', due: '2026-11-10', st: FINAL.status === 'En validation' ? 'Terminée' : 'À faire', need: 'Modification', who: 'Comité d’arbitrage', step: 'Arbitrage', dl: 'Validation d’un budget', open: function () { show('arb'); renderArb(); renderFinal(); } });
-    groupsBy('ligne', 1).forEach(function (g) {
+    if (activeCode() === 'ent') entTasks(add);
+    else groupsBy('ligne', 1).forEach(function (g) {
       var ratio = g.rev ? g.used / g.rev : 0;
       if (ratio > thr().o) add({ id: 'alr-' + g.label, type: 'Alerte', title: 'Traiter le dépassement de « ' + g.label + ' »', budget: 'BUD-2026-001 — Budget général 2026', prof: 'Entreprise', due: addDays(TODAY, -3), st: 'À faire', need: 'Modification', who: 'Responsable budgétaire', step: 'Consommation à ' + pctf(ratio), dl: 'Alerte de dépassement', open: function () { show('alertes'); } });
     });
     return T;
   }
+  /* Entreprise : élément d'un axe (poste budgétaire, rubrique ou service) auquel une tâche se rapporte : [axe, code, intitulé, compte] */
+  function tkEl(axe, cpt) { var r = BMO_K[axe].items('2026').filter(function (z) { return z.cpt === cpt; })[0]; return [axe, cpt, r ? r.lib : cpt, r ? r.code : cpt]; }
+  /* Entreprise : tâches tirées du cadre (postes, rubriques et services à valider, fourchettes à saisir) et des dépassements de chaque élément (alertes) */
+  function entTasks(add) {
+    var th = thr();
+    [TYP_K, RUB_K, SRV_K].forEach(function (K) {
+      ['2026', '2027'].forEach(function (ex) {
+        if (catSt(K, ex) === 'Validé') return;
+        add({ id: 'cat-' + K.id + ex, type: 'Validation', title: 'Valider les ' + K.nom + 's ' + ex, budget: 'Cadre de l’entreprise · ' + K.Nom + 's ' + ex, ax: [], prof: 'Entreprise', due: addDays(TODAY, ex === '2026' ? DL['Validation d’un budget'].days : 15), st: 'À faire', need: 'Validation', who: 'Direction Financière', step: K.Nom + 's ' + ex + ' · brouillon', dl: 'Validation d’un budget', open: function () { CADV.ex = ex; show(K.id); EXOPEN[K.id] = true; EXLIST[K.id].again(); } });
+      });
+    });
+    [[RUB_K, 'brub'], [SRV_K, 'bsrv']].forEach(function (z) {
+      var K = z[0]; catOf(K, '2026').forEach(function (r) {
+        if (r.bmin != null && r.bmax != null) return;
+        add({ id: 'fch-' + K.id + r.cpt, type: 'Fourchette', title: 'Saisir le budget min et max de « ' + r.lib + ' »', budget: '', ax: [tkEl(z[1], r.cpt)], prof: 'Entreprise', due: addDays(TODAY, 7), st: 'À faire', need: 'Modification', who: K === SRV_K ? SRV_DIR[r.cpt.split('-')[0]] || 'Direction Financière' : 'Direction Financière', step: K.Nom + 's 2026 · sans fourchette', open: function () { CADV.ex = '2026'; show(K.id); EXOPEN[K.id] = true; EXLIST[K.id].again(); catForm(K, '2026', r, false); } });
+      });
+    });
+    Object.keys(BMO_K).forEach(function (k) {
+      alAxe(k).forEach(function (g) {
+        var ratio = g.rev ? g.used / g.rev : (g.used > 0 ? Infinity : 0);
+        if (ratio > th.o) add({ id: 'alr-' + k + g.cpt, type: 'Alerte', title: 'Traiter le dépassement de « ' + g.label + ' »', budget: '', ax: [tkEl(k, g.cpt)], prof: 'Entreprise', due: addDays(TODAY, -3), st: 'À faire', need: 'Modification', who: 'Responsable budgétaire', step: g.rev ? 'Consommation à ' + pctf(ratio) : 'Consommé sans budget', dl: 'Alerte de dépassement', open: function () { DDIR.axe = k; DDIR.d = g.label; show('ddir'); } });
+      });
+    });
+  }
+  /* colonne Budget des tâches : en Entreprise, les postes, rubriques ou services concernés */
+  function tkBud(tr, t) { var ent = activeCode() === 'ent', c = cell(tr, ent && t.ax && t.ax.length ? '' : t.budget); if (ent && t.ax) t.ax.forEach(function (a) { c.appendChild(cvEl('div', null, a[2])); c.appendChild(cvEl('div', 'hby', BMO_K[a[0]].col + ' · ' + a[3])); }); return c; }
   function visibleTasks() { return buildTasks().filter(function (t) { return accProfiles().indexOf(t.prof) >= 0; }); }
   function lateTasks() { return buildTasks().filter(function (t) { return t.late > 0; }); }
   function taskAllowed(t) { return !!roleRights()[t.need]; }
@@ -21640,7 +21667,10 @@ var EXEC_REC = [
     mk('type', ['Tous les types'].concat(uniq(all.map(function (t) { return t.type; }))), 'Type de tâche');
     mk('st', ['En attente', 'Terminées', 'Toutes'], 'Statut');
     mk('due', ['Toutes', 'En retard', 'Cette semaine', 'Ce mois'], 'Échéance');
-    mk('bud', ['Tous les budgets'].concat(uniq(all.map(function (t) { return t.budget; }))), 'Budget');
+    var ent = activeCode() === 'ent', axf = { bpos: 'Tous les postes budgétaires', brub: 'Toutes les rubriques', bsrv: 'Tous les services' };
+    if (ent) Object.keys(axf).forEach(function (k) { fb.appendChild(guSel([['', axf[k]]].concat(BMO_K[k].items('2026').map(function (r) { return [r.cpt, (k === 'bpos' ? '' : r.code + ' — ') + r.lib]; })), tkF[k], function (v) { tkF[k] = v; renderTasks(); }, BMO_K[k].col)); });
+    else mk('bud', ['Tous les budgets'].concat(uniq(all.map(function (t) { return t.budget; }))), 'Budget');
+    document.querySelector('#tk-tasks thead th:nth-child(4)').textContent = document.querySelector('#tk-late thead th:nth-child(2)').textContent = ent ? 'Poste · rubrique · service' : 'Budget';
     var list = all.filter(function (t) {
       if (tkF.type !== 'Tous les types' && t.type !== tkF.type) return false;
       if (tkF.st === 'En attente' && t.st === 'Terminée') return false;
@@ -21648,7 +21678,8 @@ var EXEC_REC = [
       if (tkF.due === 'En retard' && !(t.late > 0)) return false;
       if (tkF.due === 'Cette semaine' && !(t.st !== 'Terminée' && t.due >= TODAY && t.due <= addDays(TODAY, 7))) return false;
       if (tkF.due === 'Ce mois' && t.due.slice(0, 7) !== TODAY.slice(0, 7)) return false;
-      if (tkF.bud !== 'Tous les budgets' && t.budget !== tkF.bud) return false;
+      if (!ent && tkF.bud !== 'Tous les budgets' && t.budget !== tkF.bud) return false;
+      if (ent && Object.keys(axf).some(function (k) { return tkF[k] && !(t.ax || []).some(function (a) { return a[0] === k && a[1] === tkF[k]; }); })) return false;
       return true;
     }).sort(function (a, b) { return (a.st === 'Terminée') - (b.st === 'Terminée') || (b.late > 0) - (a.late > 0) || (a.due < b.due ? -1 : 1); });
     var body = document.getElementById('tk-body');
@@ -21660,7 +21691,7 @@ var EXEC_REC = [
       var d = cell(tr, d2f(t.due) + ' ');
       if (t.late > 0) d.appendChild(badge('En retard de ' + t.late + ' j', 'b-ko'));
       else if (t.st !== 'Terminée' && DL[t.dl] && SVC && DL[t.dl].act && diffDays(TODAY, t.due) <= DL[t.dl].rappel && diffDays(TODAY, t.due) >= 0) d.appendChild(badge('Rappel envoyé', 'b-warn'));
-      cell(tr, t.type); cell(tr, t.title, 'name'); cell(tr, t.budget);
+      cell(tr, t.type); cell(tr, t.title, 'name'); tkBud(tr, t);
       cell(tr, t.step + ' · ' + t.who);
       var s = cell(tr, ''); s.appendChild(badge(t.st, t.st === 'Terminée' ? 'b-ok' : (t.st === 'En cours' ? 'b-info' : 'b-warn')));
       var act = cell(tr, '');
@@ -21750,7 +21781,7 @@ var EXEC_REC = [
     if (!list.length) { var tr0 = document.createElement('tr'); var td0 = cell(tr0, 'Aucun retard à signaler.'); td0.colSpan = 7; td0.style.textAlign = 'left'; body.appendChild(tr0); }
     list.forEach(function (t) {
       var tr = document.createElement('tr');
-      cell(tr, t.title, 'name'); cell(tr, t.budget); cell(tr, t.who); cell(tr, d2f(t.due));
+      cell(tr, t.title, 'name'); tkBud(tr, t); cell(tr, t.who); cell(tr, d2f(t.due));
       cell(tr, String(t.late), 'num neg');
       var n = cell(tr, '');
       if (t.escal) n.appendChild(badge('Escaladée vers ' + t.escTo, 'b-ko'));
